@@ -63,6 +63,9 @@ export default defineConfig({
         cacheId: "mesa-de-juegos",
         globPatterns: ["**/*.{js,css,html,woff2,png}"],
         cleanupOutdatedCaches: true,
+        // La página de descarga es independiente: ni se guarda ni la sustituye la app.
+        globIgnores: ["descargar/**"],
+        navigateFallbackDenylist: [/\/descargar(\/|$)/],
       },
     }),
   ],

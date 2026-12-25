@@ -91,6 +91,17 @@ describe("almacén", () => {
     expect(alPerderConexion).toHaveBeenCalledOnce();
   });
 
+  it("borra todos los datos y se puede seguir usando", async () => {
+    const a = await abrir();
+    await a.guardar("jugadores", ana);
+    await a.guardarAjustes(AJUSTES_INICIALES);
+    await a.borrarTodo();
+    expect(await a.listar("jugadores")).toEqual([]);
+    expect(await a.leerAjustes()).toEqual({});
+    await a.guardar("jugadores", ana);
+    expect(await a.listar("jugadores")).toEqual([ana]);
+  });
+
   it("distingue la falta de espacio", async () => {
     const a = await abrir();
     vi.spyOn(IDBObjectStore.prototype, "put").mockImplementation(() => {

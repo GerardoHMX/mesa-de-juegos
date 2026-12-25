@@ -24,6 +24,7 @@
   --linea: rgb(20 30 60 / 0.12);
   --accion: #0a6cf0;
   --enlace: #0757c4;
+  --peligro: #b01027;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -44,6 +45,7 @@
     --elegido: rgb(255 255 255 / 0.24);
     --linea: rgb(255 255 255 / 0.13);
     --enlace: #8fc0ff;
+    --peligro: #ff9aa8;
   }
 }
 
@@ -278,6 +280,20 @@ h2 {
   background: var(--control);
 }
 
+.peligro {
+  color: var(--peligro);
+}
+
+.peligro.lleno {
+  background: #c4162f;
+  color: #fff;
+}
+
+.hoja h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
 .aviso {
   display: flex;
   align-items: center;
@@ -341,7 +357,8 @@ h2 {
   border-top: 1px solid var(--linea);
 }
 
-.lista button {
+.lista button,
+.lista a {
   width: 100%;
   min-height: 60px;
   display: grid;
@@ -349,6 +366,8 @@ h2 {
   align-items: center;
   gap: 14px;
   text-align: start;
+  text-decoration: none;
+  color: inherit;
   font-weight: 600;
 }
 

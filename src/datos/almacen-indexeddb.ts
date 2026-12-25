@@ -68,6 +68,12 @@ export async function abrirAlmacen(opciones: Opciones = {}): Promise<Almacen> {
       intentar(async () => ((await bd.get("ajustes", CLAVE_AJUSTES)) as Partial<Ajustes>) ?? {}),
     guardarAjustes: (ajustes) =>
       intentar(async () => void (await bd.put("ajustes", ajustes, CLAVE_AJUSTES))),
+    borrarTodo: () =>
+      intentar(async () => {
+        const nombres = [...bd.objectStoreNames];
+        const tx = bd.transaction(nombres, "readwrite");
+        await Promise.all([...nombres.map((n) => tx.objectStore(n).clear()), tx.done]);
+      }),
     cerrar: () => bd.close(),
   };
 }

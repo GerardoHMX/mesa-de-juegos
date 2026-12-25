@@ -11,6 +11,8 @@ const trazos = {
   estadisticas: "M5 20v-7M12 20V4M19 20v-11",
   ajustes: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
   copia: "M12 4v11M7.500 11l4.500 4.500 4.500-4.500M4 20h16",
+  web: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c5 5.500 5 12.500 0 18M12 3c-5 5.500-5 12.500 0 18",
+  eliminar: "M4 7h16M9 7V4h6v3M6.500 7l1 13h9l1-13M10 11v5M14 11v5",
   instalar: "M8 2.500h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2zM12 7v7M9 11.500l3 3 3-3",
 } as const;
 

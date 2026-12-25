@@ -23,3 +23,4 @@ npm run build    # comprueba tipos y compila en dist/
 - `src/logica`: reglas sin interfaz.
 - `src/plataforma`: funciones que dependen del navegador.
 - `src/componentes`: interfaz.
+- `public/descargar`: página de instalación, independiente de la app. Es la única que carga el widget de Lienzo Web.

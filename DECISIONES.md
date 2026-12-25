@@ -12,6 +12,9 @@ Completan o corrigen la especificación 1.0.
 - **Instalación y uso sin conexión:** se adelantan a la fase 1, porque hay que instalar la app antes de usarla.
 - **Barra fija:** dos filas. Oculta lo que el juego no usa.
 
+- **Página de descarga:** está en `/descargar/`, separada de la app, que enlaza a ella desde el menú. Solo esa página carga el widget de Lienzo Web; la app sigue sin publicidad ni servicios externos.
+- **Eliminar la app:** Ajustes permite borrar todos los datos y explica cómo quitar la app. El navegador no deja que una app web se desinstale sola.
+
 ## Para fases posteriores
 
 - **Imagen del jugador:** avatar, foto o solo el color con una o dos letras del nombre.

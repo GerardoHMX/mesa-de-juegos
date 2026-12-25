@@ -71,6 +71,11 @@ export function App({ almacen, iniciales, fallo: falloInicial }: Props) {
     setAjustes((a) => ({ ...a, guiaInstalacionVista: true }));
   }, []);
 
+  const borrarDatos = useCallback(async () => {
+    if (!almacen) throw new ErrorAlmacen("no_disponible");
+    await almacen.borrarTodo();
+  }, [almacen]);
+
   return (
     <>
       <Fondo />
@@ -104,7 +109,7 @@ export function App({ almacen, iniciales, fallo: falloInicial }: Props) {
           </div>
         </footer>
       </div>
-      {ventana === "menu" && <Menu alCerrar={cerrar} />}
+      {ventana === "menu" && <Menu alCerrar={cerrar} alBorrarDatos={borrarDatos} />}
       {ventana === "partida" && (
         <Hoja titulo="Nueva partida" alCerrar={cerrar}>
           <p>Esta versión es la base de la app. Todavía no se pueden crear partidas.</p>

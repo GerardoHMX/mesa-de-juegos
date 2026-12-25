@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { estadoAlmacenamiento } from "../plataforma/almacenamiento";
+import { EliminarApp } from "./EliminarApp";
 import { GuiaInstalacion } from "./GuiaInstalacion";
 import { Hoja } from "./Hoja";
 import { Icono, type NombreIcono } from "./Iconos";
@@ -22,7 +23,34 @@ const SECCIONES: Seccion[] = [
   { id: "instalar", nombre: "Instalar la app", color: "#16171b" },
 ];
 
-function Ajustes() {
+const ELIMINAR: Seccion = { id: "eliminar", nombre: "Eliminar la app", color: "#c4162f" };
+const PAGINA_WEB = "./descargar/";
+
+function EnlaceWeb() {
+  const [sinConexion, setSinConexion] = useState(false);
+  return (
+    <li>
+      <a
+        href={PAGINA_WEB}
+        target="_blank"
+        rel="noopener"
+        onClick={(e) => {
+          // Sin conexión, la app instalada acabaría en una página de error.
+          setSinConexion(!navigator.onLine);
+          if (!navigator.onLine) e.preventDefault();
+        }}
+      >
+        <span class="insignia" style={{ background: "#7a3fc9" }}>
+          <Icono nombre="web" />
+        </span>
+        <span role="status">{sinConexion ? "Necesitas conexión para abrirla" : "Página web y compartir"}</span>
+        <Icono nombre="avanzar" />
+      </a>
+    </li>
+  );
+}
+
+function Ajustes({ alEliminar }: { alEliminar: () => void }) {
   const [estado, setEstado] = useState<Awaited<ReturnType<typeof estadoAlmacenamiento>>>();
   useEffect(() => void estadoAlmacenamiento().then(setEstado), []);
   return (
@@ -48,17 +76,30 @@ function Ajustes() {
         </div>
       </dl>
       <p>Los datos se guardan solo en este dispositivo.</p>
+      <button type="button" class="secundario peligro" onClick={alEliminar}>
+        <Icono nombre="eliminar" />
+        Eliminar la app
+      </button>
     </>
   );
 }
 
-export function Menu({ alCerrar }: { alCerrar: () => void }) {
+interface Props {
+  alCerrar: () => void;
+  alBorrarDatos: () => Promise<void>;
+}
+
+export function Menu({ alCerrar, alBorrarDatos }: Props) {
   const [abierta, setAbierta] = useState<Seccion>();
   return (
     <Hoja
       titulo={abierta?.nombre ?? "Menú"}
       alCerrar={alCerrar}
-      alVolver={abierta && (() => setAbierta(undefined))}
+      alVolver={
+        abierta &&
+        (() =>
+          setAbierta(abierta === ELIMINAR ? SECCIONES.find((s) => s.id === "ajustes") : undefined))
+      }
     >
       {!abierta && (
         <ul class="lista">
@@ -73,10 +114,12 @@ export function Menu({ alCerrar }: { alCerrar: () => void }) {
               </button>
             </li>
           ))}
+          <EnlaceWeb />
         </ul>
       )}
       {abierta?.vacio && <p>{abierta.vacio}</p>}
-      {abierta?.id === "ajustes" && <Ajustes />}
+      {abierta?.id === "ajustes" && <Ajustes alEliminar={() => setAbierta(ELIMINAR)} />}
+      {abierta === ELIMINAR && <EliminarApp alBorrarDatos={alBorrarDatos} />}
       {abierta?.id === "instalar" && <GuiaInstalacion />}
     </Hoja>
   );

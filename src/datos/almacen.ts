@@ -21,6 +21,8 @@ export interface Almacen {
   borrar(coleccion: NombreColeccion, id: string): Promise<void>;
   leerAjustes(): Promise<Partial<Ajustes>>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
+  /** Vacía todas las colecciones y los ajustes, o ninguna si algo falla. */
+  borrarTodo(): Promise<void>;
   cerrar(): void;
 }
 
