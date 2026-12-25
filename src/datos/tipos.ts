@@ -1,0 +1,151 @@
+// Modelo de datos. Parte del apartado 9 de la especificación, con los huecos
+// corregidos que se anotan en DECISIONES.md.
+
+export type Id = string;
+
+export interface Jugador {
+  id: Id;
+  nombre: string;
+  color: string;
+  /** Sin imagen se muestran las iniciales sobre el color. */
+  imagen?: { tipo: "foto"; fotoId: Id } | { tipo: "avatar"; clave: string };
+  /** Cuántas letras del nombre se muestran cuando no hay imagen. */
+  iniciales: 1 | 2;
+  oculto: boolean;
+  creadoEn: number;
+}
+
+export type TipoResultado = "puntos" | "resultado" | "ultimo_en_pie" | "orden_llegada";
+
+export type ConfigTiempo =
+  | { modo: "ninguno" }
+  | { modo: "cuenta_atras"; segundos: number; reiniciaPorTurno: boolean; pasaTurno: boolean }
+  | { modo: "hacia_delante" }
+  | { modo: "doble"; segundos: number; incremento: number };
+
+export interface ConfigJuego {
+  tipo: TipoResultado;
+  gana: "mas" | "menos";
+  meta?: number;
+  permiteEmpate: boolean;
+  permiteEquipos: boolean;
+  /** Cuenta jugadores, no equipos. */
+  minParticipantes: number;
+  /** Cuenta jugadores, no equipos. Sin valor, no hay límite. */
+  maxParticipantes?: number;
+  usaTurnos: boolean;
+  permiteCambiarSentido: boolean;
+  sentidoInicial: 1 | -1;
+  tiempo: ConfigTiempo;
+  azar:
+    | { modo: "dados"; cantidad: 1 | 2 | 3 }
+    | { modo: "cubilete"; maxTiradas: number }
+    | { modo: "ninguno" };
+  botonesPuntos: number[];
+}
+
+export interface Juego {
+  id: Id;
+  nombre: string;
+  incluido: boolean;
+  config: ConfigJuego;
+}
+
+export interface Participante {
+  id: Id;
+  nombre: string;
+  /** Solo en equipos. Un participante individual usa el color del jugador. */
+  color?: string;
+  jugadores: Id[];
+  /** Integrantes que dejaron la partida sin que se retire el equipo. */
+  jugadoresRetirados: Id[];
+  estado: "activo" | "eliminado" | "retirado" | "llegado";
+}
+
+export interface Anotacion {
+  id: Id;
+  mano: number;
+  participanteId: Id;
+  puntos: number;
+  en: number;
+}
+
+export interface EstadoTurno {
+  orden: Id[];
+  actual: Id | null;
+  sentido: 1 | -1;
+}
+
+export interface EstadoTiempo {
+  corriendoDesde?: number;
+  acumuladoMs: number;
+  dobleRestanteMs?: Record<Id, number>;
+}
+
+export interface Resultado {
+  puestos: Id[][];
+  empate: boolean;
+  desempate?: "compartido" | "partida" | "sorteo";
+}
+
+export interface Partida {
+  id: Id;
+  juegoId: Id;
+  juegoNombre: string;
+  config: ConfigJuego;
+  nocheId?: Id;
+  serieId?: Id;
+  papel: "normal" | "ronda" | "final" | "desempate";
+  estado: "activa" | "guardada" | "terminada";
+  participantes: Participante[];
+  anotaciones: Anotacion[];
+  turno: EstadoTurno;
+  tiempo: EstadoTiempo;
+  ordenEliminacion: Id[];
+  ordenLlegada: Id[];
+  resultado?: Resultado;
+  fotos: Id[];
+  nota: string;
+  creadaEn: number;
+  actualizadaEn: number;
+  terminadaEn?: number;
+}
+
+export interface Serie {
+  id: Id;
+  nocheId: Id;
+  juegoId: Id;
+  rondasPrevistas: number;
+  conFinal: boolean;
+  estado: "rondas" | "final" | "terminada";
+  resultado?: Resultado;
+}
+
+export interface Noche {
+  id: Id;
+  nombre?: string;
+  estado: "abierta" | "cerrada";
+  inicio: number;
+  fin?: number;
+  resultado?: Resultado;
+}
+
+export interface Foto {
+  id: Id;
+  blob: Blob;
+  ancho: number;
+  alto: number;
+  creadaEn: number;
+}
+
+export type Pantalla = "marcador" | "azar" | "sonidos";
+
+export interface Ajustes {
+  ultimaPantalla: Pantalla;
+  guiaInstalacionVista: boolean;
+}
+
+export const AJUSTES_INICIALES: Ajustes = {
+  ultimaPantalla: "marcador",
+  guiaInstalacionVista: false,
+};
