@@ -1,7 +1,7 @@
 // Contrato de la capa de datos. La interfaz solo conoce este archivo, así que
 // más adelante se puede añadir otra implementación sin tocar las pantallas.
 
-import type { Ajustes, Foto, Juego, Jugador, Noche, Partida, Serie } from "./tipos";
+import type { Ajustes, Foto, Juego, Jugador, Noche, Partida, PilaDeshacer, Serie } from "./tipos";
 
 export interface Colecciones {
   jugadores: Jugador;
@@ -10,6 +10,7 @@ export interface Colecciones {
   series: Serie;
   partidas: Partida;
   fotos: Foto;
+  deshacer: PilaDeshacer;
 }
 
 export type NombreColeccion = keyof Colecciones;
@@ -18,6 +19,12 @@ export interface Almacen {
   obtener<C extends NombreColeccion>(coleccion: C, id: string): Promise<Colecciones[C] | undefined>;
   listar<C extends NombreColeccion>(coleccion: C): Promise<Colecciones[C][]>;
   guardar<C extends NombreColeccion>(coleccion: C, dato: Colecciones[C]): Promise<void>;
+  /** Guarda la partida y sus pasos de deshacer a la vez, o nada. */
+  guardarPartida(partida: Partida, estados: Partida[]): Promise<void>;
+  /** Quita la partida con sus pasos y sus fotos. */
+  borrarPartida(partida: Partida): Promise<void>;
+  /** Guarda el jugador y sustituye su foto en la misma operación. */
+  guardarJugador(jugador: Jugador, foto?: Foto): Promise<void>;
   borrar(coleccion: NombreColeccion, id: string): Promise<void>;
   leerAjustes(): Promise<Partial<Ajustes>>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;

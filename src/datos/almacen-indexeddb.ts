@@ -1,7 +1,7 @@
 import { type IDBPDatabase, openDB } from "idb";
 import { type Almacen, type Colecciones, ErrorAlmacen, type NombreColeccion } from "./almacen";
 import { MIGRACIONES, type Migracion } from "./migraciones";
-import type { Ajustes } from "./tipos";
+import type { Ajustes, Jugador } from "./tipos";
 
 export const NOMBRE_BD = "mesa-de-juegos";
 const CLAVE_AJUSTES = "ajustes";
@@ -63,6 +63,40 @@ export async function abrirAlmacen(opciones: Opciones = {}): Promise<Almacen> {
     listar: (coleccion) => intentar(() => bd.getAll(coleccion)),
     guardar: <C extends NombreColeccion>(coleccion: C, dato: Colecciones[C]) =>
       intentar(async () => void (await bd.put(coleccion, dato))),
+    guardarPartida: (partida, estados) =>
+      intentar(async () => {
+        const tx = bd.transaction(["partidas", "deshacer"], "readwrite");
+        await Promise.all([
+          tx.objectStore("partidas").put(partida),
+          tx.objectStore("deshacer").put({ id: partida.id, estados }),
+          tx.done,
+        ]);
+      }),
+    borrarPartida: (partida) =>
+      intentar(async () => {
+        const tx = bd.transaction(["partidas", "deshacer", "fotos"], "readwrite");
+        await Promise.all([
+          tx.objectStore("partidas").delete(partida.id),
+          tx.objectStore("deshacer").delete(partida.id),
+          ...partida.fotos.map((f) => tx.objectStore("fotos").delete(f)),
+          tx.done,
+        ]);
+      }),
+    guardarJugador: (jugador, foto) =>
+      intentar(async () => {
+        const tx = bd.transaction(["jugadores", "fotos"], "readwrite");
+        const jugadores = tx.objectStore("jugadores");
+        const fotos = tx.objectStore("fotos");
+        const anterior = ((await jugadores.get(jugador.id)) as Jugador | undefined)?.imagen;
+        const actual = jugador.imagen?.tipo === "foto" ? jugador.imagen.fotoId : undefined;
+        const sobra = anterior?.tipo === "foto" && anterior.fotoId !== actual;
+        await Promise.all([
+          jugadores.put(jugador),
+          foto && fotos.put(foto),
+          sobra && fotos.delete(anterior.fotoId),
+          tx.done,
+        ]);
+      }),
     borrar: (coleccion, id) => intentar(() => bd.delete(coleccion, id)),
     leerAjustes: () =>
       intentar(async () => ((await bd.get("ajustes", CLAVE_AJUSTES)) as Partial<Ajustes>) ?? {}),

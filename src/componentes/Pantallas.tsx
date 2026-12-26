@@ -1,4 +1,4 @@
-import type { ComponentType } from "preact";
+import type { ComponentChildren, ComponentType } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Pantalla } from "../datos/tipos";
 import { indiceDe, PANTALLAS, pantallaVisible } from "../logica/pantallas";
@@ -25,13 +25,16 @@ const VACIOS: Record<Pantalla, { Dibujo: ComponentType; titulo: string; texto: s
 interface Props {
   actual: Pantalla;
   alCambiar: (pantalla: Pantalla) => void;
+  /** Sustituye al dibujo de la pantalla vacía. */
+  contenido?: Partial<Record<Pantalla, ComponentChildren>>;
 }
 
-export function Pantallas({ actual, alCambiar }: Props) {
+export function Pantallas({ actual, alCambiar, contenido = {} }: Props) {
   const carril = useRef<HTMLDivElement>(null);
   const pestanas = useRef<HTMLDivElement>(null);
   const vigente = useRef(actual);
   vigente.current = actual;
+  const yendo = useRef(false);
 
   // Coloca la última pantalla antes de pintar y la mantiene al girar el móvil.
   useLayoutEffect(() => {
@@ -45,6 +48,13 @@ export function Pantallas({ actual, alCambiar }: Props) {
     return () => observador.disconnect();
   }, []);
 
+  // La app también cambia de pantalla por su cuenta, por ejemplo al empezar una partida.
+  useLayoutEffect(() => {
+    const el = carril.current!;
+    if (pantallaVisible(el.scrollLeft, el.clientWidth) !== actual && !yendo.current)
+      el.scrollTo({ left: indiceDe(actual) * el.clientWidth, behavior: "instant" });
+  }, [actual]);
+
   useEffect(() => {
     const el = carril.current!;
     let espera: ReturnType<typeof setTimeout>;
@@ -52,6 +62,7 @@ export function Pantallas({ actual, alCambiar }: Props) {
     const alDesplazar = () => {
       clearTimeout(espera);
       espera = setTimeout(() => {
+        yendo.current = false;
         const nueva = pantallaVisible(el.scrollLeft, el.clientWidth);
         if (nueva !== vigente.current) alCambiar(nueva);
       }, 90);
@@ -65,6 +76,8 @@ export function Pantallas({ actual, alCambiar }: Props) {
 
   const ir = (i: number) => {
     const el = carril.current!;
+    if (PANTALLAS[i]!.id === actual) return;
+    yendo.current = true;
     const suave = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollTo({ left: i * el.clientWidth, behavior: suave ? "smooth" : "instant" });
     alCambiar(PANTALLAS[i]!.id);
@@ -109,11 +122,13 @@ export function Pantallas({ actual, alCambiar }: Props) {
               aria-labelledby={`pestana-${id}`}
               inert={id !== actual}
             >
-              <div class="vacio panel">
-                <Dibujo />
-                <h2>{titulo}</h2>
-                <p>{texto}</p>
-              </div>
+              {contenido[id] ?? (
+                <div class="vacio panel">
+                  <Dibujo />
+                  <h2>{titulo}</h2>
+                  <p>{texto}</p>
+                </div>
+              )}
             </section>
           );
         })}

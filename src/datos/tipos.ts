@@ -9,8 +9,8 @@ export interface Jugador {
   color: string;
   /** Sin imagen se muestran las iniciales sobre el color. */
   imagen?: { tipo: "foto"; fotoId: Id } | { tipo: "avatar"; clave: string };
-  /** Cuántas letras del nombre se muestran cuando no hay imagen. */
-  iniciales: 1 | 2;
+  /** Letras del nombre que se muestran sin imagen. Con 0 queda solo el color. */
+  iniciales: 0 | 1 | 2;
   oculto: boolean;
   creadoEn: number;
 }
@@ -36,6 +36,8 @@ export interface ConfigJuego {
   usaTurnos: boolean;
   permiteCambiarSentido: boolean;
   sentidoInicial: 1 | -1;
+  /** Quién empieza si no se elige otra cosa al crear la partida. */
+  inicio: "orden" | "sortear";
   tiempo: ConfigTiempo;
   azar:
     | { modo: "dados"; cantidad: 1 | 2 | 3 }
@@ -74,6 +76,8 @@ export interface EstadoTurno {
   orden: Id[];
   actual: Id | null;
   sentido: 1 | -1;
+  /** Veces seguidas que repite quien tiene el turno. */
+  repeticiones: number;
 }
 
 export interface EstadoTiempo {
@@ -111,6 +115,12 @@ export interface Partida {
   terminadaEn?: number;
 }
 
+/** Estados anteriores de una partida, del más antiguo al más reciente. */
+export interface PilaDeshacer {
+  id: Id;
+  estados: Partida[];
+}
+
 export interface Serie {
   id: Id;
   nocheId: Id;
@@ -143,9 +153,11 @@ export type Pantalla = "marcador" | "azar" | "sonidos";
 export interface Ajustes {
   ultimaPantalla: Pantalla;
   guiaInstalacionVista: boolean;
+  vistaMarcador: "auto" | "amplia" | "compacta";
 }
 
 export const AJUSTES_INICIALES: Ajustes = {
   ultimaPantalla: "marcador",
   guiaInstalacionVista: false,
+  vistaMarcador: "auto",
 };

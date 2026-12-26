@@ -17,4 +17,7 @@ export const MIGRACIONES: readonly Migracion[] = [
     partidas.createIndex("nocheId", "nocheId");
     bd.createObjectStore("ajustes");
   },
+  (bd) => {
+    bd.createObjectStore("deshacer", { keyPath: "id" });
+  },
 ];

@@ -3,6 +3,7 @@ import { App } from "./App";
 import { type Almacen, ErrorAlmacen, type MotivoFallo } from "./datos/almacen";
 import { abrirAlmacen } from "./datos/almacen-indexeddb";
 import { type Ajustes, AJUSTES_INICIALES } from "./datos/tipos";
+import { ContextoTienda, Tienda } from "./estado";
 import "./estilos.css";
 import { pedirPersistencia } from "./plataforma/almacenamiento";
 import { prepararInstalacion } from "./plataforma/instalacion";
@@ -14,7 +15,6 @@ async function arrancar() {
   let ajustes: Ajustes = AJUSTES_INICIALES;
   let fallo: MotivoFallo | null = null;
   const raiz = document.getElementById("app")!;
-  const pintar = () => render(<App almacen={almacen} iniciales={ajustes} fallo={fallo} />, raiz);
   try {
     almacen = await abrirAlmacen({
       // Otra ventana ha actualizado la base: esta debe recargar para usarla.
@@ -28,8 +28,22 @@ async function arrancar() {
     // Sin almacén la app sigue abierta, con un aviso visible.
     fallo = error instanceof ErrorAlmacen ? error.motivo : "no_disponible";
   }
+  const tienda = new Tienda(almacen, ajustes, fallo);
+  try {
+    await tienda.cargar();
+  } catch (error) {
+    console.error(error);
+    // No se han podido leer los datos: no se escribe encima de ellos.
+    raiz.textContent = "No se pudieron leer tus datos. Cierra la app y vuelve a abrirla.";
+    return;
+  }
   raiz.textContent = "";
-  pintar();
+  render(
+    <ContextoTienda.Provider value={tienda}>
+      <App />
+    </ContextoTienda.Provider>,
+    raiz,
+  );
   void pedirPersistencia();
 }
 

@@ -64,6 +64,15 @@ describe("almacén", () => {
     expect(await b.obtener("jugadores", "j1")).toEqual({ ...ana, oculto: true });
   });
 
+  it("actualiza la base publicada en la versión 0.2 y conserva los ajustes", async () => {
+    const a = await abrir({ migraciones: MIGRACIONES.slice(0, 1) });
+    await a.guardarAjustes({ ...AJUSTES_INICIALES, guiaInstalacionVista: true });
+    a.cerrar();
+    const b = await abrir();
+    expect((await b.leerAjustes()).guiaInstalacionVista).toBe(true);
+    expect(await b.listar("deshacer")).toEqual([]);
+  });
+
   it("si una migración falla, deja los datos como estaban", async () => {
     const a = await abrir();
     await a.guardar("jugadores", ana);

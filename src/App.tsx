@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { registerSW } from "virtual:pwa-register";
+import { BarraPartida } from "./componentes/BarraPartida";
 import { Fondo } from "./componentes/Dibujos";
 import { GuiaInstalacion } from "./componentes/GuiaInstalacion";
 import { Hoja } from "./componentes/Hoja";
 import { Icono } from "./componentes/Iconos";
+import { Marcador } from "./componentes/Marcador";
 import { Menu } from "./componentes/Menu";
+import { NuevaPartida } from "./componentes/NuevaPartida";
+import { PanelHistorial } from "./componentes/PanelHistorial";
+import { PanelMesa } from "./componentes/PanelMesa";
+import { PanelTerminar } from "./componentes/PanelTerminar";
 import { Pantallas } from "./componentes/Pantallas";
-import { type Almacen, ErrorAlmacen, type MotivoFallo } from "./datos/almacen";
-import type { Ajustes, Pantalla } from "./datos/tipos";
+import type { Panel } from "./componentes/paneles";
+import type { MotivoFallo } from "./datos/almacen";
+import type { Pantalla } from "./datos/tipos";
+import { useTienda } from "./estado";
 import { estaInstalada } from "./plataforma/instalacion";
 
 export const TEXTO_FALLO: Record<MotivoFallo, string> = {
@@ -17,32 +25,14 @@ export const TEXTO_FALLO: Record<MotivoFallo, string> = {
   no_disponible: "No se pueden guardar datos. Lo que hagas se perderá al cerrar la app.",
 };
 
-interface Props {
-  almacen: Almacen | null;
-  iniciales: Ajustes;
-  fallo: MotivoFallo | null;
-}
-
-export function App({ almacen, iniciales, fallo: falloInicial }: Props) {
-  const [ajustes, setAjustes] = useState(iniciales);
-  const [fallo, setFallo] = useState(falloInicial);
-  const [ventana, setVentana] = useState<"menu" | "partida" | "guia" | null>(
-    iniciales.guiaInstalacionVista || estaInstalada() ? null : "guia",
+export function App() {
+  const tienda = useTienda();
+  const { ajustes, partida, fallo, mensaje } = tienda;
+  const [ventana, setVentana] = useState<"menu" | "guia" | Panel | null>(
+    ajustes.guiaInstalacionVista || estaInstalada() ? null : "guia",
   );
   const [hayVersionNueva, setHayVersionNueva] = useState(false);
   const actualizar = useRef<(recargar?: boolean) => Promise<void>>(undefined);
-  const primeraVez = useRef(true);
-
-  useEffect(() => {
-    if (primeraVez.current) {
-      primeraVez.current = false;
-      return;
-    }
-    almacen?.guardarAjustes(ajustes).then(
-      () => setFallo(null),
-      (e) => setFallo(e instanceof ErrorAlmacen ? e.motivo : "no_disponible"),
-    );
-  }, [ajustes, almacen]);
 
   useEffect(() => {
     let alVolver: (() => void) | undefined;
@@ -62,31 +52,34 @@ export function App({ almacen, iniciales, fallo: falloInicial }: Props) {
   }, []);
 
   const cambiarPantalla = useCallback(
-    (ultimaPantalla: Pantalla) => setAjustes((a) => ({ ...a, ultimaPantalla })),
-    [],
+    (ultimaPantalla: Pantalla) => tienda.cambiarAjustes({ ultimaPantalla }),
+    [tienda],
   );
   const cerrar = useCallback(() => setVentana(null), []);
   const cerrarGuia = useCallback(() => {
     setVentana(null);
-    setAjustes((a) => ({ ...a, guiaInstalacionVista: true }));
-  }, []);
-
-  const borrarDatos = useCallback(async () => {
-    if (!almacen) throw new ErrorAlmacen("no_disponible");
-    await almacen.borrarTodo();
-  }, [almacen]);
+    tienda.cambiarAjustes({ guiaInstalacionVista: true });
+  }, [tienda]);
+  const panel = typeof ventana === "object" ? ventana : null;
 
   return (
     <>
       <Fondo />
       <div class="app">
         <header class="cabecera">
-          <h1>Mesa de Juegos</h1>
+          <h1>
+            {partida?.juegoNombre ?? "Mesa de Juegos"}
+            {partida?.config.tipo === "puntos" && partida.config.meta && <small>Meta de {partida.config.meta}</small>}
+          </h1>
           <button type="button" class="redondo panel" aria-label="Menú" onClick={() => setVentana("menu")}>
             <Icono nombre="menu" />
           </button>
         </header>
-        <Pantallas actual={ajustes.ultimaPantalla} alCambiar={cambiarPantalla} />
+        <Pantallas
+          actual={ajustes.ultimaPantalla}
+          alCambiar={cambiarPantalla}
+          contenido={{ marcador: partida && <Marcador key={partida.id} partida={partida} abrirPanel={setVentana} /> }}
+        />
         <footer class="barra">
           {fallo && (
             <p class="aviso panel" role="alert">
@@ -101,20 +94,30 @@ export function App({ almacen, iniciales, fallo: falloInicial }: Props) {
               </button>
             </div>
           )}
-          <div class="acciones panel">
-            <button type="button" class="principal" onClick={() => setVentana("partida")}>
-              <Icono nombre="mas" />
-              Nueva partida
-            </button>
-          </div>
+          {partida ? (
+            <BarraPartida partida={partida} abrirPanel={setVentana} />
+          ) : (
+            <div class="acciones panel">
+              <button type="button" class="principal" onClick={() => setVentana({ tipo: "nueva" })}>
+                <Icono nombre="mas" />
+                Nueva partida
+              </button>
+            </div>
+          )}
         </footer>
       </div>
-      {ventana === "menu" && <Menu alCerrar={cerrar} alBorrarDatos={borrarDatos} />}
-      {ventana === "partida" && (
-        <Hoja titulo="Nueva partida" alCerrar={cerrar}>
-          <p>Esta versión es la base de la app. Todavía no se pueden crear partidas.</p>
-        </Hoja>
+      {ventana === "menu" && <Menu alCerrar={cerrar} />}
+      {panel?.tipo === "nueva" && (
+        <NuevaPartida alCerrar={cerrar} {...(panel.previos && { previos: panel.previos })} />
       )}
+      {partida && panel?.tipo === "mesa" && <PanelMesa partida={partida} alCerrar={cerrar} />}
+      {partida && panel?.tipo === "historial" && <PanelHistorial partida={partida} alCerrar={cerrar} />}
+      {partida && panel?.tipo === "terminar" && (
+        <PanelTerminar partida={partida} alCerrar={cerrar} {...(panel.ganador && { ganador: panel.ganador })} />
+      )}
+      <div class={`mensaje ${mensaje ? "visible" : ""}`} role="status">
+        {mensaje}
+      </div>
       {ventana === "guia" && (
         <Hoja titulo="Instala la app" alCerrar={cerrarGuia}>
           <GuiaInstalacion />

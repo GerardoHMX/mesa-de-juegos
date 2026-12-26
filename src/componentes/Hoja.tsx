@@ -9,15 +9,21 @@ interface Props {
   children: ComponentChildren;
 }
 
+
 /** Ventana sobre la app. `<dialog>` aporta el foco, Escape y el botón atrás de Android. */
 export function Hoja({ titulo, alCerrar, alVolver, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const montada = useRef(false);
   const encabezado = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const dialogo = ref.current!;
     if (!dialogo.open) dialogo.showModal();
-    return () => dialogo.close();
+    montada.current = true;
+    return () => {
+      montada.current = false;
+      dialogo.close();
+    };
   }, []);
 
   useEffect(() => encabezado.current?.focus(), [titulo]);
@@ -32,7 +38,8 @@ export function Hoja({ titulo, alCerrar, alVolver, children }: Props) {
         (alVolver ?? alCerrar)();
       }}
       // Chrome puede cerrar sin permitir cancelar: el estado no debe quedar abierto.
-      onClose={alCerrar}
+      // Al desmontar no se avisa: otra hoja puede haber ocupado su lugar.
+      onClose={() => montada.current && alCerrar()}
       onClick={(e) => e.target === e.currentTarget && alCerrar()}
     >
       <div class="hoja-contenido">
