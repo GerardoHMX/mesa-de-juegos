@@ -96,11 +96,10 @@ h2 { font-size: clamp(32px, 5vw, 54px); font-weight: 820; letter-spacing: -.03em
 .qr p { margin-top: 8px; color: var(--muted); }
 .note { margin-top: 18px; text-align: center; color: var(--muted); font-size: 16px; text-wrap: balance; }
 .aviso { max-width: 620px; margin: 0 auto 20px; padding: 14px 18px; border-radius: 16px; background: #0b7f6d; color: #fff; font-weight: 650; text-align: center; }
-.dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .lista { padding: 28px; border-radius: 28px; background: #0a5fd6; color: #fff; }
-.lista.pronto { background: var(--panel); color: var(--text); border: 1px dashed var(--muted); }
 .lista h3 { font-size: 26px; margin-bottom: 16px; }
-.lista li { padding: 10px 0; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+.lista ul { columns: 2 340px; column-gap: 40px; }
+.lista li { break-inside: avoid; padding: 10px 0; border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
 .faq { max-width: 800px; margin: auto; }
 details { border-bottom: 1px solid var(--border); }
 summary { padding: 18px 0; font-weight: 700; font-size: 19px; cursor: pointer; }
@@ -119,7 +118,7 @@ details p { padding-bottom: 20px; color: var(--muted); }
 @media (max-width: 860px) {
   .nav-links { display: none; }
   .nav-actions { margin-left: auto; }
-  .install-grid, .dos { grid-template-columns: minmax(0, 1fr); }
+  .install-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 520px) {
   .nav-actions [data-share] span { display: none; }

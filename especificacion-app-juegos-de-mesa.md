@@ -625,7 +625,4 @@ Ninguna impide empezar.
 
 - Varios móviles en la misma partida
 - Datos en la nube, con Firebase
-- Dados D4, D8, D10, D12 y D20
-- Grabar sonidos con las voces de la familia
-- Compartir el resultado de la noche como imagen
 - Torneos con cuadro de eliminatorias

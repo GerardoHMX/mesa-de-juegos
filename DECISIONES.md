@@ -66,6 +66,22 @@ Completan o corrigen la especificación 1.0.
 - **Reemplazar:** trae también los ajustes, pero no la fecha de la última copia, que es de cada dispositivo.
 - **Recordatorio de copia:** a los 30 días si hubo partidas nuevas, cuando no hay ninguna en la mesa. "Luego" lo aplaza 7 días.
 
+## Puntuación (0.7.0)
+
+Cada dato va por separado y se calcula con las partidas terminadas. Un juego nuevo entra sin cambiar el sistema.
+
+- **Puntuación natural:** la de cada juego. Ajedrez y Damas dan 1 por victoria, 0,5 por empate y 0 por derrota.
+- **Dominó y UNO por manos:** quien gana la mano suma lo que conservan los demás. Cada uno acumula lo suyo en contra, y quien gana, cero. Se puede quitar en la configuración del juego.
+- **Jugadas, ganadas y perdidas:** cuentan partidas completas, no manos.
+- **Orden en Dominó y UNO:** partidas ganadas, después diferencia y después puntos a favor.
+- **Partidas anteriores:** no registraron los puntos en contra. Cuentan como jugadas y ganadas, pero no en los puntos, y la tabla lo avisa.
+- **Monopoly:** quien quiebra queda detrás, según cuándo cayó. Si se corta antes, ordena el patrimonio final. Con el mismo patrimonio en cabeza queda en empate.
+- **Puntos de competición:** de 0 a 100 según el puesto. El primero recibe 100, el último 0 y los demás se reparten en medio. Los empatados comparten el promedio. Jugar sin rivales no da puntos.
+- **Jornada:** gana quien suma más puntos de competición. Si empatan, decide el número de victorias. Una serie cuenta como una partida. Esto puede cambiar el ganador de jornadas anteriores.
+- **Clasificación general:** suma los puntos de competición de todos los juegos, y muestra la media por partida. Aquí cada ronda de una serie cuenta.
+- **Elo:** uno por juego. Empieza en 1500, con K de 32. Con varios participantes, cada uno se compara con todos los demás. Un equipo vale el promedio de sus integrantes. Los filtros no lo cambian. Se ve en Evolución, no en las tablas.
+- **Compartir como imagen:** al terminar una partida se elige entre esa partida o toda la jornada. La imagen se dibuja en el dispositivo y lleva la fecha con el año. Al elegir solo algunos juegos, la clasificación se calcula con ellos, sin los desempates de la jornada completa.
+
 ## Propuestas pendientes de confirmar
 
 - Una partida guardada cuenta para la jornada en que termina.

@@ -2,21 +2,12 @@ import { useRef, useState } from "preact/hooks";
 import { ErrorAlmacen } from "../datos/almacen";
 import { type Copia, ErrorCopia, leerCopia } from "../datos/copia";
 import { useTienda } from "../estado";
+import { descargar } from "../plataforma/archivos";
 import { Icono } from "./Iconos";
 import { enMegas } from "./Menu";
 
 const FECHA = new Intl.DateTimeFormat("es", { dateStyle: "long" });
 const cuantas = (n: number, una: string, varias: string) => `${n} ${n === 1 ? una : varias}`;
-
-function descargar(archivo: File) {
-  const url = URL.createObjectURL(archivo);
-  const enlace = document.createElement("a");
-  enlace.href = url;
-  enlace.download = archivo.name;
-  enlace.click();
-  // El navegador puede tardar en empezar a leerlo.
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 function Hacer() {
   const tienda = useTienda();

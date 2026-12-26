@@ -290,6 +290,10 @@ h2 {
   background: var(--control);
 }
 
+.secundario.panel {
+  background: var(--panel);
+}
+
 .peligro {
   color: var(--peligro);
 }
@@ -661,6 +665,68 @@ h1 small {
   text-align: center;
 }
 
+.celebracion {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.celebracion h2 {
+  overflow-wrap: anywhere;
+}
+
+.resultado.dos-columnas {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: 18px;
+  padding-block: 14px;
+}
+
+/* Con muchos puestos, quien ganó se ve sin deslizar. */
+.dos-columnas:has(.puestos li:nth-child(7)) {
+  align-items: start;
+}
+
+.dos-columnas .puestos li:first-child {
+  border-top: 0;
+}
+
+.dos-columnas .ganadores > div {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 480px) {
+  .resultado.dos-columnas {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .dos-columnas .ganadores .avatar,
+  .dos-columnas .ganadores .avatar-equipo {
+    zoom: 0.72;
+  }
+  .dos-columnas h2 {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .dos-columnas .puestos li {
+    gap: 7px;
+    min-height: 46px;
+    font-size: 16px;
+    line-height: 1.2;
+  }
+  .dos-columnas .puestos b {
+    width: auto;
+  }
+  .dos-columnas .puestos li .avatar,
+  .dos-columnas .puestos li .avatar-equipo {
+    zoom: 0.78;
+  }
+  .dos-columnas .puestos output {
+    font-size: 17px;
+  }
+}
+
 .ganadores > svg {
   display: block;
   width: 48px;
@@ -710,6 +776,16 @@ h1 small {
   padding-inline: 12px;
   color: var(--enlace);
   font-weight: 700;
+}
+
+.enlaces {
+  display: flex;
+  justify-content: space-around;
+}
+
+.enlaces .enlace {
+  flex: 1 1 auto;
+  padding-inline: 4px;
 }
 
 /* ---------- Barra ---------- */
@@ -1147,7 +1223,7 @@ input[type="range"] {
   font-weight: 650;
 }
 
-.opciones label > span:not(.avatar) {
+.opciones label > span:not(.avatar):not(.insignia) {
   flex: 1;
 }
 
@@ -1964,6 +2040,10 @@ img.insignia {
   border-radius: 8px;
 }
 
+.preparando {
+  opacity: 0.45;
+}
+
 .pareja .campo {
   min-width: 0;
 }
@@ -2079,6 +2159,117 @@ img.insignia {
   margin-top: 6px;
   font-size: 46px;
   line-height: 1;
+}
+
+/* La primera columna queda fija al deslizar la tabla. */
+.tabla {
+  overflow-x: auto;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  background: var(--panel-solido);
+}
+
+.tabla table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla th,
+.tabla td {
+  padding: 8px 10px;
+  text-align: end;
+}
+
+.tabla td {
+  font-weight: 600;
+}
+
+.tabla thead th {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.2;
+  color: var(--tinta-suave);
+  vertical-align: bottom;
+}
+
+.tabla tbody > tr > * {
+  border-top: 1px solid var(--linea);
+}
+
+.tabla tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel-solido);
+  border-right: 1px solid var(--linea);
+  text-align: start;
+}
+
+.tabla tbody th > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: 150px;
+}
+
+.tabla tbody th span > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.elo strong {
+  font-size: 34px;
+}
+
+.elo span {
+  text-align: center;
+  line-height: 1.25;
+}
+
+.grafica {
+  display: block;
+  width: 100%;
+  touch-action: pan-y;
+}
+
+.grafica path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.grafica .base {
+  stroke: var(--linea);
+  stroke-width: 1.5;
+}
+
+.grafica .linea {
+  stroke: var(--enlace);
+}
+
+.grafica circle {
+  fill: var(--enlace);
+  stroke: var(--panel-solido);
+  stroke-width: 2;
+}
+
+.evolucion button {
+  grid-template-columns: 1fr auto;
+}
+
+.evolucion b {
+  text-align: end;
+}
+
+.historial span small {
+  display: block;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 
 @media (min-width: 640px) {

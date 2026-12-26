@@ -4,6 +4,7 @@ import { LISTA, useTienda } from "../estado";
 import { nuevoId } from "../logica/azar";
 import { puestos } from "../logica/partida";
 import { aJpeg, LADO_TABLERO, leerFoto } from "../plataforma/imagenes";
+import { CompartirImagen } from "./CompartirImagen";
 import { BorrarConAviso } from "./Controles";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
@@ -168,6 +169,7 @@ export function Guardadas({ verPartida, abrirPanel }: { verPartida: (id: Id) => 
 /** Una partida guardada o terminada, con sus fotos y su nota. */
 export function FichaPartida({ partida: p, alCerrar, alVolver }: { partida: Partida; alCerrar: () => void; alVolver: () => void }) {
   const tienda = useTienda();
+  const [compartiendo, setCompartiendo] = useState(false);
   const guardada = p.estado === "guardada";
   const enMesa = tienda.partida?.id === p.id;
   const ocupada = tienda.partida?.estado === "activa";
@@ -203,6 +205,10 @@ export function FichaPartida({ partida: p, alCerrar, alVolver }: { partida: Part
         <>
           <strong>{desenlace(p)}</strong>
           <TablaPuestos partida={p} puestos={p.resultado!.puestos} />
+          <button type="button" class="secundario" onClick={() => setCompartiendo(true)}>
+            Compartir como imagen
+          </button>
+          {compartiendo && <CompartirImagen partida={p} alCerrar={() => setCompartiendo(false)} />}
           <Recuerdos partida={p} />
           {!enMesa && (
             <>

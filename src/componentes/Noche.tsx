@@ -1,12 +1,15 @@
+import { useState } from "preact/hooks";
 import type { Id, Noche as DatosNoche, Partida } from "../datos/tipos";
 import { LISTA, useTienda } from "../estado";
 import type { Clasificacion } from "../logica/noches";
-import { partidasDeNoche } from "../logica/noches";
+import { comparar, type FilaNoche, partidasDeNoche } from "../logica/noches";
 import { AvatarDe } from "./Avatar";
+import { CompartirImagen } from "./CompartirImagen";
 import { Icono } from "./Iconos";
 import { InsigniaJuego } from "./Juegos";
 import type { AbrirPanel } from "./paneles";
 import { METODO, TarjetaSerie } from "./Series";
+import { decimal } from "./TablaJuego";
 
 const DIA = new Intl.DateTimeFormat("es", { weekday: "long", day: "numeric", month: "long" });
 const mayuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -26,6 +29,10 @@ export function useGanadoresNoche() {
     return `${ganadores.length > 1 ? "Ganan" : "Gana"} ${nombres}${metodo ? `, ${METODO[metodo]}` : ""}`;
   };
 }
+
+/** "2 victorias, 1 empate". */
+export const textoBalance = ({ victorias: v, empates: e }: Pick<FilaNoche, "victorias" | "empates">) =>
+  `${v === 1 ? "1 victoria" : `${v} victorias`}${e ? `, ${e === 1 ? "1 empate" : `${e} empates`}` : ""}`;
 
 /** Quién ganó, en pocas palabras. */
 export function desenlace(p: Partida): string {
@@ -69,6 +76,7 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
 }) {
   const tienda = useTienda();
   const textoGanadores = useGanadoresNoche();
+  const [compartiendo, setCompartiendo] = useState(false);
   const n = noche ?? tienda.noche;
   if (!n)
     return (
@@ -105,7 +113,7 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
       {c.filas.length > 0 && (
         <ol class="puestos">
           {c.filas.map((f) => {
-            const puesto = 1 + c.filas.filter((x) => x.victorias > f.victorias).length;
+            const puesto = 1 + c.filas.filter((x) => comparar(x, f) < 0).length;
             const nombre = tienda.jugador(f.jugador)?.nombre ?? "?";
             return (
               <li key={f.jugador}>
@@ -113,17 +121,26 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
                 <AvatarDe id={f.jugador} nombre={nombre} tam={38} />
                 <span>
                   {nombre}
-                  {f.empates > 0 && <small>{f.empates === 1 ? "1 empate" : `${f.empates} empates`}</small>}
+                  <small>{textoBalance(f)}</small>
                 </span>
                 <output>
-                  {f.victorias}
-                  <small>{f.victorias === 1 ? " victoria" : " victorias"}</small>
+                  {decimal(f.puntos)}
+                  <small> puntos</small>
                 </output>
               </li>
             );
           })}
         </ol>
       )}
+      {partidas.length > 0 && (
+        <>
+          <p>Cada partida da de 0 a 100 puntos de competición, según el puesto.</p>
+          <button type="button" class="secundario" onClick={() => setCompartiendo(true)}>
+            Compartir como imagen
+          </button>
+        </>
+      )}
+      {compartiendo && <CompartirImagen noche={n} alCerrar={() => setCompartiendo(false)} />}
       {abierta && c.pendiente && !enCurso && (
         <div class="grupo-botones">
           <h3>Resolver el empate</h3>

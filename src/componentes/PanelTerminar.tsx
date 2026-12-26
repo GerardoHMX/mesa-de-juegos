@@ -1,9 +1,9 @@
 import { useState } from "preact/hooks";
 import type { Id, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
-import { calcularResultado, faltaGanador, terminar } from "../logica/partida";
+import { calcularResultado, faltaGanador, terminar, terminarConPatrimonio } from "../logica/partida";
 import { AvatarParticipante } from "./Avatar";
-import { BorrarConAviso } from "./Controles";
+import { BorrarConAviso, Numero, Segmento } from "./Controles";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
 import type { AbrirPanel } from "./paneles";
@@ -19,11 +19,43 @@ export function PanelTerminar({ partida: p, ganador, alCerrar, abrirPanel }: {
   const [elegido, setElegido] = useState<Id | "empate" | undefined>(ganador);
   const elegir = faltaGanador(p);
   const activos = p.participantes.filter((x) => x.estado === "activo");
+  const [aMano, setAMano] = useState(false);
+  const [dinero, setDinero] = useState<Record<Id, number | undefined>>({});
+  // Si la partida se corta, el patrimonio ordena a quienes no quebraron.
+  const admitePatrimonio = elegir && p.config.patrimonio === true && activos.length > 1;
+  const contando = admitePatrimonio && !aMano;
+  const sinContar = activos.find((x) => dinero[x.id] === undefined);
+  const falta = contando ? sinContar && `Falta el patrimonio de ${sinContar.nombre}` : elegir && !elegido && "Elige quién ganó";
   const previsto = elegir ? null : calcularResultado(p);
 
   return (
     <Hoja titulo="Terminar partida" alCerrar={alCerrar}>
-      {elegir ? (
+      {admitePatrimonio && (
+        <Segmento
+          titulo="Cómo se decide"
+          valor={aMano ? "mano" : "patrimonio"}
+          opciones={[
+            { valor: "patrimonio", texto: "Por patrimonio" },
+            { valor: "mano", texto: "Elegir a mano" },
+          ]}
+          alCambiar={(v) => setAMano(v === "mano")}
+        />
+      )}
+      {contando ? (
+        <fieldset class="grupo">
+          <legend>Patrimonio final</legend>
+          <p>Suma dinero, propiedades y edificios. Quien quebró queda detrás.</p>
+          {activos.map((x) => (
+            <Numero
+              key={x.id}
+              texto={x.nombre}
+              maximo={9}
+              valor={dinero[x.id]}
+              alCambiar={(v) => setDinero((d) => ({ ...d, [x.id]: v }))}
+            />
+          ))}
+        </fieldset>
+      ) : elegir ? (
         <fieldset class="grupo">
           <legend>¿Quién ganó?</legend>
           <div class="opciones">
@@ -53,14 +85,15 @@ export function PanelTerminar({ partida: p, ganador, alCerrar, abrirPanel }: {
       <button
         type="button"
         class="principal"
-        disabled={elegir && !elegido}
+        disabled={!!falta}
         onClick={() => {
-          tienda.actuar((q) => terminar(q, elegir ? elegido : undefined));
+          const patrimonios = Object.fromEntries(activos.map((x) => [x.id, dinero[x.id] ?? 0]));
+          tienda.actuar((q) => (contando ? terminarConPatrimonio(q, patrimonios) : terminar(q, elegir ? elegido : undefined)));
           tienda.cambiarAjustes({ ultimaPantalla: "marcador" });
           alCerrar();
         }}
       >
-        {elegir && !elegido ? "Elige quién ganó" : "Terminar"}
+        {falta || "Terminar"}
       </button>
       <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "guardar" })}>
         Guardar para otro día

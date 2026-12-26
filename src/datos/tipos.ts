@@ -27,6 +27,10 @@ export interface ConfigJuego {
   tipo: TipoResultado;
   gana: "mas" | "menos";
   meta?: number;
+  /** Solo en "puntos": quien gana la mano suma lo que les queda a los demás. */
+  porManos?: boolean;
+  /** Solo en "ultimo_en_pie": si se corta antes, ordena el patrimonio de quienes siguen. */
+  patrimonio?: boolean;
   permiteEmpate: boolean;
   permiteEquipos: boolean;
   /** Cuenta jugadores, no equipos. */
@@ -69,6 +73,8 @@ export interface Anotacion {
   mano: number;
   participanteId: Id;
   puntos: number;
+  /** Lo que le quedaba al acabar la mano. Solo si se juega por manos; quien gana tiene 0. */
+  enContra?: number;
   en: number;
 }
 
@@ -106,6 +112,8 @@ export interface Partida {
   tiempo: EstadoTiempo;
   ordenEliminacion: Id[];
   ordenLlegada: Id[];
+  /** Dinero, propiedades y edificios al cortar la partida. */
+  patrimonios?: Record<Id, number>;
   resultado?: Resultado;
   fotos: Id[];
   nota: string;

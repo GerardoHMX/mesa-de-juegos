@@ -43,10 +43,12 @@ interface PropsNumero {
   alCambiar: (v: number | undefined) => void;
   vacio?: string;
   nota?: ComponentChildren;
+  /** Cifras que admite. */
+  maximo?: number;
 }
 
 /** Entero positivo, o nada. */
-export function Numero({ texto, valor, alCambiar, vacio, nota }: PropsNumero) {
+export function Numero({ texto, valor, alCambiar, vacio, nota, maximo = 6 }: PropsNumero) {
   return (
     <label class="campo en-linea">
       <span>
@@ -56,7 +58,7 @@ export function Numero({ texto, valor, alCambiar, vacio, nota }: PropsNumero) {
       <input
         type="text"
         inputMode="numeric"
-        maxLength={6}
+        maxLength={maximo}
         placeholder={vacio}
         value={valor ?? ""}
         onInput={(e) => {

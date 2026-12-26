@@ -151,6 +151,16 @@ function BarraFin({ partida: p, abrirPanel }: { partida: Partida; abrirPanel: Ab
           Cerrar
         </button>
       </div>
+      <div class="enlaces">
+        <button type="button" class="enlace" onClick={() => abrirPanel({ tipo: "compartir" })}>
+          Compartir
+        </button>
+        {tienda.estados.length > 0 && (
+          <button type="button" class="enlace" onClick={() => tienda.deshacer()}>
+            Volver a la partida
+          </button>
+        )}
+      </div>
     </div>
   );
 }

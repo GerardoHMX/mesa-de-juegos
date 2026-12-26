@@ -3,13 +3,14 @@ import { useState } from "preact/hooks";
 import type { ConfigJuego, Juego, TipoResultado } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { nuevoId } from "../logica/azar";
-import { CONFIG_NUEVA, describirConfig } from "../logica/juegos";
+import { CONFIG_NUEVA, describirConfig, esPorManos } from "../logica/juegos";
 import { MAX_TIRADAS_CUBILETE } from "../logica/mesa";
 import { BorrarConAviso, Interruptor, Numero, Segmento } from "./Controles";
 import { CamposTiempo } from "./CamposTiempo";
 import { Icono, type NombreIcono } from "./Iconos";
 
-const COLOR_JUEGO: Record<string, string> = {
+export const COLOR_OTRO = "#5a6072";
+export const COLOR_JUEGO: Record<string, string> = {
   domino: "#0a66d8",
   uno: "#c4162f",
   parchis: "#c25400",
@@ -20,7 +21,7 @@ const COLOR_JUEGO: Record<string, string> = {
 };
 
 export const InsigniaJuego = ({ id }: { id: string }) => (
-  <span class="insignia" style={{ background: COLOR_JUEGO[id] ?? "#5a6072" }}>
+  <span class="insignia" style={{ background: COLOR_JUEGO[id] ?? COLOR_OTRO }}>
     <Icono nombre={(id in COLOR_JUEGO ? id : "otro") as NombreIcono} grosor={2} />
   </span>
 );
@@ -39,7 +40,7 @@ export function errorDeConfig(c: ConfigJuego): string | null {
     return "El máximo de jugadores no puede ser menor que el mínimo.";
   if ((c.tiempo.modo === "cuenta_atras" || c.tiempo.modo === "doble") && !c.tiempo.segundos)
     return "El cronómetro necesita un tiempo.";
-  if (c.tipo === "puntos" && c.botonesPuntos.some((n) => !n)) return "Los botones rápidos necesitan un número.";
+  if (c.tipo === "puntos" && !esPorManos(c) && c.botonesPuntos.some((n) => !n)) return "Los botones rápidos necesitan un número.";
   return null;
 }
 
@@ -71,7 +72,12 @@ export function CamposConfig({ config: c, alCambiar }: { config: ConfigJuego; al
             alCambiar={(gana) => poner({ gana })}
           />
           <Numero texto="Meta" valor={c.meta} vacio="Sin meta" alCambiar={(meta) => poner({ meta })} />
-          <fieldset class="grupo">
+          <Interruptor
+            texto="Quien gana la mano suma lo que les queda a los demás"
+            valor={c.porManos === true}
+            alCambiar={(porManos) => poner({ porManos })}
+          />
+          {!c.porManos && <fieldset class="grupo">
             <legend>Botones rápidos</legend>
             <div class="tres">
               {c.botonesPuntos.map((n, i) => (
@@ -83,8 +89,15 @@ export function CamposConfig({ config: c, alCambiar }: { config: ConfigJuego; al
                 />
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
         </>
+      )}
+      {c.tipo === "ultimo_en_pie" && (
+        <Interruptor
+          texto="Anotar el patrimonio si se corta antes"
+          valor={c.patrimonio === true}
+          alCambiar={(patrimonio) => poner({ patrimonio })}
+        />
       )}
       {(c.tipo === "resultado" || c.tipo === "ultimo_en_pie") && (
         <Interruptor texto="Puede haber empate" valor={c.permiteEmpate} alCambiar={(permiteEmpate) => poner({ permiteEmpate })} />

@@ -7,13 +7,15 @@ import { AvatarDe } from "./Avatar";
 import { Segmento } from "./Controles";
 import { Icono } from "./Iconos";
 import { InsigniaJuego } from "./Juegos";
-import { desenlace, FilaPartida, tituloNoche, useGanadoresNoche } from "./Noche";
+import { Evolucion } from "./Evolucion";
+import { desenlace, FilaPartida, textoBalance, tituloNoche, useGanadoresNoche } from "./Noche";
+import { decimal, TablaJuego } from "./TablaJuego";
 
 const DIA_MS = 86_400_000;
 type Periodo = "todo" | "mes" | "ano" | "fechas";
 
 export interface FiltroVista {
-  vista: "jugadores" | "juegos" | "duelos" | "historial";
+  vista: "jugadores" | "juegos" | "evolucion" | "duelos" | "historial";
   juego: Id;
   jugador: Id;
   periodo: Periodo;
@@ -79,9 +81,14 @@ export function Estadisticas({ filtro: f, alFiltrar, verPartida, verNoche }: {
   gente.sort((a, b) => nombre(a).localeCompare(nombre(b), "es"));
   const partidas = filtrar(todas, {
     ...rango(f),
-    ...(f.juego && { juego: f.juego }),
+    ...(f.juego && f.vista !== "evolucion" && { juego: f.juego }),
     ...(f.jugador && f.vista !== "duelos" && { jugador: f.jugador }),
   });
+  // La evolución es de una persona en un juego: sin elegir, quien más sale y lo que más juega.
+  const persona = f.jugador || gente[0]!;
+  const susJuegos = porJuego(filtrar(todas, { jugador: persona }));
+  const suJuego = susJuegos.some((j) => j.id === f.juego) ? f.juego : susJuegos[0]!.id;
+  const enEvolucion = f.vista === "evolucion";
   const veces = (n: number) => `${n} ${n === 1 ? "partida" : "partidas"}`;
 
   const a = f.rivales[0] || gente[0]!;
@@ -95,25 +102,26 @@ export function Estadisticas({ filtro: f, alFiltrar, verPartida, verNoche }: {
         apilado
         valor={f.vista}
         opciones={[
-          { valor: "jugadores", texto: "Jugadores" },
-          { valor: "juegos", texto: "Juegos" },
+          { valor: "jugadores", texto: "General" },
+          { valor: "juegos", texto: "Por juego" },
+          { valor: "evolucion", texto: "Evolución" },
           { valor: "duelos", texto: "Cara a cara" },
           { valor: "historial", texto: "Historial" },
         ]}
         alCambiar={(vista) => poner({ vista })}
       />
       <div class="filtros">
-        <Elegir texto="Juego" valor={f.juego} alCambiar={(juego) => poner({ juego })}>
-          <option value="">Todos</option>
-          {juegos.map((j) => (
+        <Elegir texto="Juego" valor={enEvolucion ? suJuego : f.juego} alCambiar={(juego) => poner({ juego })}>
+          {!enEvolucion && <option value="">Todos</option>}
+          {(enEvolucion ? susJuegos : juegos).map((j) => (
             <option key={j.id} value={j.id}>
               {j.nombre}
             </option>
           ))}
         </Elegir>
         {f.vista !== "duelos" && (
-          <Elegir texto="Jugador" valor={f.jugador} alCambiar={(jugador) => poner({ jugador })}>
-            <option value="">Todos</option>
+          <Elegir texto="Jugador" valor={enEvolucion ? persona : f.jugador} alCambiar={(jugador) => poner({ jugador })}>
+            {!enEvolucion && <option value="">Todos</option>}
             {gente.map((id) => (
               <option key={id} value={id}>
                 {nombre(id)}
@@ -140,6 +148,19 @@ export function Estadisticas({ filtro: f, alFiltrar, verPartida, verNoche }: {
       )}
       {partidas.length === 0 && <p class="nota">No hay partidas con estos filtros.</p>}
 
+      {f.vista === "jugadores" && partidas.length > 0 && (
+        <p>Cada partida da de 0 a 100 puntos de competición, según el puesto y sin importar el juego.</p>
+      )}
+      {enEvolucion && partidas.length > 0 && (
+        <Evolucion
+          key={`${persona} ${suJuego}`}
+          jugador={persona}
+          juego={suJuego}
+          partidas={partidas.filter((p) => p.juegoId === suJuego && p.participantes.some((x) => x.jugadores.includes(persona)))}
+          verPartida={verPartida}
+        />
+      )}
+
       {f.vista === "jugadores" && (
         <ul class="resumenes">
           {resumir(partidas)
@@ -150,16 +171,16 @@ export function Estadisticas({ filtro: f, alFiltrar, verPartida, verNoche }: {
                 <div>
                   <strong>{nombre(r.jugador)}</strong>
                   <p>
-                    {veces(r.jugadas)}, {r.empates === 1 ? "1 empate" : `${r.empates} empates`}
+                    {veces(r.jugadas)}, {r.porcentaje} % ganadas. {textoBalance(r)}.
                   </p>
                   <p>
                     Racha de {r.racha}. La mejor, {r.mejorRacha}.
                   </p>
                 </div>
                 <output>
-                  {r.victorias}
-                  <small>{r.victorias === 1 ? "victoria" : "victorias"}</small>
-                  <small>{r.porcentaje} %</small>
+                  {decimal(r.puntos)}
+                  <small>puntos</small>
+                  <small>media {decimal(r.media)}</small>
                 </output>
               </li>
             ))}
@@ -174,23 +195,7 @@ export function Estadisticas({ filtro: f, alFiltrar, verPartida, verNoche }: {
               <h3>{j.nombre}</h3>
               <span>{veces(j.jugadas)}</span>
             </header>
-            <ol class="puestos">
-              {j.resumen
-                .filter((r) => !f.jugador || r.jugador === f.jugador)
-                .map((r) => (
-                  <li key={r.jugador}>
-                    <AvatarDe id={r.jugador} nombre={nombre(r.jugador)} tam={32} />
-                    <span>{nombre(r.jugador)}</span>
-                    <output>
-                      {r.victorias}
-                      <small>
-                        {" "}
-                        de {r.jugadas} ({r.porcentaje} %)
-                      </small>
-                    </output>
-                  </li>
-                ))}
-            </ol>
+            <TablaJuego partidas={partidas.filter((p) => p.juegoId === j.id)} />
           </section>
         ))}
 

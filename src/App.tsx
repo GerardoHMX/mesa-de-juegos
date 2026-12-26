@@ -12,7 +12,9 @@ import { Marcador } from "./componentes/Marcador";
 import { Menu } from "./componentes/Menu";
 import { Noche } from "./componentes/Noche";
 import { NuevaPartida } from "./componentes/NuevaPartida";
+import { CompartirImagen } from "./componentes/CompartirImagen";
 import { PanelHistorial } from "./componentes/PanelHistorial";
+import { PanelMano } from "./componentes/PanelMano";
 import { PanelMesa } from "./componentes/PanelMesa";
 import { PanelTerminar } from "./componentes/PanelTerminar";
 import { Pantallas } from "./componentes/Pantallas";
@@ -159,6 +161,8 @@ export function App() {
       {panel?.tipo === "serie" && <PanelSerie id={panel.id} alCerrar={cerrar} abrirPanel={setVentana} />}
       {partida && panel?.tipo === "guardar" && <PanelGuardar partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "mesa" && <PanelMesa partida={partida} alCerrar={cerrar} />}
+      {partida && panel?.tipo === "compartir" && <CompartirImagen partida={partida} alCerrar={cerrar} />}
+      {partida && panel?.tipo === "mano" && <PanelMano partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "historial" && <PanelHistorial partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "tiempo" && (
         <PanelTiempo partida={partida} alCerrar={cerrar} abrirPanel={setVentana} />

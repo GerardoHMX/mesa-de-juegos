@@ -129,14 +129,14 @@ describe("series", () => {
 
 describe("noche", () => {
   const tres = solo("a", "b", "c");
-  it("ajedrez, UNO y parchís: gana quien suma más victorias, y las tablas no cuentan", () => {
+  it("ajedrez, UNO y parchís: suman puntos de competición, y las tablas valen la mitad", () => {
     const ps = [jugada("ajedrez", solo("a", "b"), "empate"), jugada("uno", tres, { b: 500, a: 20 }), jugada("parchis", tres, "b")];
     const c = clasificar(noche, ps, []);
     expect(c.ganadores).toEqual(["b"]);
     expect(c.filas).toEqual([
-      { jugador: "b", victorias: 2, empates: 1, jugadas: 3 },
-      { jugador: "a", victorias: 0, empates: 1, jugadas: 3 },
-      { jugador: "c", victorias: 0, empates: 0, jugadas: 2 },
+      { jugador: "b", puntos: 250, victorias: 2, empates: 1, jugadas: 3 },
+      { jugador: "a", puntos: 125, victorias: 0, empates: 1, jugadas: 3 },
+      { jugador: "c", puntos: 25, victorias: 0, empates: 0, jugadas: 2 },
     ]);
   });
   it("una serie vale una sola victoria, en la noche en que acaba", () => {
@@ -164,12 +164,12 @@ describe("estadísticas", () => {
   const ps = [jugada("ajedrez", ab, "a"), jugada("ajedrez", ab, "a"), jugada("ajedrez", ab, "empate"), jugada("uno", solo("a", "b", "c"), { c: 9 }), jugada("uno", ab, { a: 9 })];
   it("cuenta victorias, empates, porcentaje y rachas", () => {
     const r = Object.fromEntries(E.resumir([...ps].reverse()).map((x) => [x.jugador, x]));
-    expect(r.a).toEqual({ jugador: "a", jugadas: 5, victorias: 3, empates: 1, porcentaje: 60, racha: 1, mejorRacha: 2 });
+    expect(r.a).toEqual({ jugador: "a", jugadas: 5, victorias: 3, empates: 1, porcentaje: 60, racha: 1, mejorRacha: 2, puntos: 375, media: 75 });
     expect(r.c).toMatchObject({ jugadas: 1, victorias: 1, porcentaje: 100 });
   });
   it("cara a cara, por juego y filtros", () => {
     expect(E.caraACara(ps, "a", "b")).toEqual({ jugadas: 5, a: 3, b: 0, empates: 1, otros: 1 });
-    expect(E.porJuego(ps).map((j) => [j.id, j.jugadas, j.resumen[0]!.jugador])).toEqual([["ajedrez", 3, "a"], ["uno", 2, "c"]]);
+    expect(E.porJuego(ps).map((j) => [j.id, j.jugadas, j.resumen[0]!.jugador])).toEqual([["ajedrez", 3, "a"], ["uno", 2, "a"]]);
     expect(E.filtrar(ps, { jugador: "c" })).toHaveLength(1);
     expect(E.filtrar(ps, { juego: "uno", desde: ps[4]!.terminadaEn! })).toHaveLength(1);
     expect(E.filtrar(ps, { hasta: ps[1]!.terminadaEn! })).toHaveLength(1);

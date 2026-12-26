@@ -1,8 +1,9 @@
 // Reglas de una partida. Todas las funciones devuelven un estado nuevo y
 // nunca cambian el que reciben: así deshacer consiste en recuperar el anterior.
 
-import type { Competidor, ConfigJuego, Id, Juego, Jugador, Participante, Partida, Resultado } from "../datos/tipos";
+import type { Anotacion, Competidor, ConfigJuego, Id, Juego, Jugador, Participante, Partida, Resultado } from "../datos/tipos";
 import { barajar, enteroAlAzar, nuevoId } from "./azar";
+import { conModo } from "./juegos";
 import { tiempoInicial } from "./tiempo";
 
 export type Inicio = "orden" | "sortear" | "barajar";
@@ -39,11 +40,12 @@ const ordenAlAzar = (equipos: readonly Pick<Competidor, "jugadores">[]) =>
 /** Como `crearPartida`, con equipos o jugadores sueltos. */
 export function crearCon(
   juego: Pick<Juego, "id" | "nombre">,
-  config: ConfigJuego,
+  configGuardada: ConfigJuego,
   competidores: readonly Competidor[],
-  inicio: Inicio = config.inicio,
+  inicio: Inicio = configGuardada.inicio,
   ahora = Date.now(),
 ): Partida {
+  const config = conModo(juego.id, configGuardada);
   const orden = inicio === "barajar" ? ordenAlAzar(competidores) : ordenDe(competidores);
   const primero = inicio === "sortear" ? orden[enteroAlAzar(orden.length)]! : orden[0]!;
   return {
@@ -106,9 +108,25 @@ export function siguienteDe(p: Partida, desde: Id | null = p.turno.actual): Id |
   return null;
 }
 
+/** Puntos del marcador. Por manos, si gana quien tiene menos, cuentan los puntos en contra. */
 export function totales(p: Partida): Map<Id, number> {
   const suma = new Map(p.participantes.map((x) => [x.id, 0]));
-  for (const a of p.anotaciones) suma.set(a.participanteId, (suma.get(a.participanteId) ?? 0) + a.puntos);
+  for (const a of p.anotaciones) {
+    const valor = p.config.gana === "menos" ? (a.enContra ?? a.puntos) : a.puntos;
+    suma.set(a.participanteId, (suma.get(a.participanteId) ?? 0) + valor);
+  }
+  return suma;
+}
+
+/** Puntos a favor y en contra de cada participante, o null si la partida no los registró. */
+export function favorYContra(p: Partida): Map<Id, { favor: number; contra: number }> | null {
+  if (!p.config.porManos || p.config.tipo !== "puntos" || p.anotaciones.some((a) => a.enContra === undefined)) return null;
+  const suma = new Map(p.participantes.map((x) => [x.id, { favor: 0, contra: 0 }]));
+  for (const a of p.anotaciones) {
+    const s = suma.get(a.participanteId)!;
+    s.favor += a.puntos;
+    s.contra += a.enContra!;
+  }
   return suma;
 }
 
@@ -127,9 +145,15 @@ export function puestos(p: Partida): Id[][] {
     };
     lista = [...agrupar(activos), ...agrupar(conEstado(p, "eliminado")), ...agrupar(retirados)];
   } else {
-    lista = [...p.ordenLlegada.map((id) => [id]), activos, ...eliminados, retirados];
+    lista = [...p.ordenLlegada.map((id) => [id]), ...porPatrimonio(p, activos), ...eliminados, retirados];
   }
   return lista.filter((grupo) => grupo.length > 0);
+}
+
+function porPatrimonio(p: Partida, ids: Id[]): Id[][] {
+  const valor = (id: Id) => p.patrimonios?.[id] ?? 0;
+  if (!p.patrimonios) return [ids];
+  return [...new Set(ids.map(valor))].sort((a, b) => b - a).map((v) => ids.filter((id) => valor(id) === v));
 }
 
 /** Si el ganador no se deduce de lo anotado y hay que elegirlo a mano. */
@@ -212,6 +236,62 @@ export function corregir(p: Partida, anotacionId: Id, puntos: number): Partida {
         : p.anotaciones.map((a) => (a === actual ? { ...a, puntos } : a)),
   };
 }
+
+export interface Mano {
+  numero: number;
+  ganador: Id;
+  /** Lo que les quedaba a los demás. */
+  restos: Record<Id, number>;
+}
+
+const manoValida = (p: Partida, ganador: Id, restos: Record<Id, number>) => {
+  const otros = Object.entries(restos);
+  const existe = (id: Id) => p.participantes.some((x) => x.id === id);
+  return (
+    existe(ganador) && otros.length > 0 && otros.every(([id, n]) => id !== ganador && existe(id) && Number.isInteger(n) && n >= 0)
+  );
+};
+
+const anotacionesDe = (mano: number, ganador: Id, restos: Record<Id, number>, en: number): Anotacion[] => [
+  { id: nuevoId(), mano, participanteId: ganador, puntos: Object.values(restos).reduce((a, b) => a + b, 0), enContra: 0, en },
+  ...Object.entries(restos).map(([participanteId, enContra]) => ({ id: nuevoId(), mano, participanteId, puntos: 0, enContra, en })),
+];
+
+/** El ganador suma lo que conservan los demás, y cada uno acumula lo suyo en contra. */
+export function anotarMano(p: Partida, ganador: Id, restos: Record<Id, number>, ahora = Date.now()): Partida {
+  if (!manoValida(p, ganador, restos)) return p;
+  const mano = (p.anotaciones.at(-1)?.mano ?? 0) + 1;
+  return { ...p, anotaciones: [...p.anotaciones, ...anotacionesDe(mano, ganador, restos, ahora)] };
+}
+
+/** Manos anotadas, de la primera a la última. */
+export function manos(p: Partida): Mano[] {
+  const lista = new Map<number, Mano>();
+  for (const a of p.anotaciones) {
+    if (a.enContra === undefined) continue;
+    const m = lista.get(a.mano);
+    // La primera anotación de cada mano es la de quien la ganó.
+    if (!m) lista.set(a.mano, { numero: a.mano, ganador: a.participanteId, restos: {} });
+    else m.restos[a.participanteId] = a.enContra;
+  }
+  return [...lista.values()];
+}
+
+export function corregirMano(p: Partida, { numero, ganador, restos }: Mano): Partida {
+  const vieja = p.anotaciones.find((a) => a.mano === numero);
+  if (!vieja || !manoValida(p, ganador, restos)) return p;
+  return {
+    ...p,
+    anotaciones: p.anotaciones.flatMap((a) =>
+      a === vieja ? anotacionesDe(numero, ganador, restos, vieja.en) : a.mano === numero ? [] : [a],
+    ),
+  };
+}
+
+export const quitarMano = (p: Partida, numero: number): Partida => ({
+  ...p,
+  anotaciones: p.anotaciones.filter((a) => a.mano !== numero),
+});
 
 // ---------- Turnos ----------
 
@@ -322,7 +402,11 @@ export const terminar = (p: Partida, ganador?: Id | "empate", ahora = Date.now()
   terminadaEn: p.terminadaEn ?? ahora,
 });
 
-export const reabrir = ({ resultado: _, ...p }: Partida): Partida => ({ ...p, estado: "activa" });
+/** Corta la partida y ordena a quienes seguían por su patrimonio. */
+export const terminarConPatrimonio = (p: Partida, patrimonios: Record<Id, number>, ahora = Date.now()): Partida =>
+  terminar({ ...p, patrimonios }, undefined, ahora);
+
+export const reabrir = ({ resultado: _, patrimonios: _p, ...p }: Partida): Partida => ({ ...p, estado: "activa" });
 
 export function revancha(p: Partida, ahora = Date.now()): Partida {
   const siguen = p.turno.orden.filter((id) => {

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Id, Participante, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
-import { anotar, cambiarEstado, esEquipo, faltaGanador, participanteDe, puestos, totales } from "../logica/partida";
+import { esPorManos } from "../logica/juegos";
+import { anotar, cambiarEstado, esEquipo, faltaGanador, favorYContra, participanteDe, puestos, totales } from "../logica/partida";
 import { AvatarParticipante } from "./Avatar";
 import { Segmento } from "./Controles";
 import { Hoja } from "./Hoja";
@@ -89,7 +90,7 @@ function Fila({ p, x, puesto, detalle, abierta, alAbrir, abrirPanel }: {
   const total = totales(p).get(x.id)!;
   const enTurno = p.turno.actual !== null && x.jugadores.includes(p.turno.actual);
   const juega = x.estado === "activo";
-  const lider = puesto === 1 && detalle === "Va ganando";
+  const lider = puesto === 1 && detalle.startsWith("Va ganando");
   const sumar = (n: number) => tienda.actuar((q) => anotar(q, x.id, n));
   const estado = (e: Participante["estado"]) => tienda.actuar((q) => cambiarEstado(q, x.id, e));
 
@@ -114,7 +115,7 @@ function Fila({ p, x, puesto, detalle, abierta, alAbrir, abrirPanel }: {
           </small>
         </div>
         {tipo === "puntos" && <output class="total">{numero(total)}</output>}
-        {tipo === "puntos" && x.estado !== "retirado" && (
+        {tipo === "puntos" && !esPorManos(p.config) && x.estado !== "retirado" && (
           <button
             type="button"
             class="redondo suave"
@@ -178,6 +179,11 @@ function Fila({ p, x, puesto, detalle, abierta, alAbrir, abrirPanel }: {
 }
 
 function detalleDe(p: Partida, x: Participante, lista: Id[][], puesto: number): string {
+  const contra = favorYContra(p)?.get(x.id)?.contra;
+  return [posicion(p, x, lista, puesto), contra && p.config.gana === "mas" && `${contra} en contra`].filter(Boolean).join(" · ");
+}
+
+function posicion(p: Partida, x: Participante, lista: Id[][], puesto: number): string {
   if (ESTADOS[x.estado]) return ESTADOS[x.estado]!;
   if (x.estado === "llegado") return `Llegó en el puesto ${p.ordenLlegada.indexOf(x.id) + 1}`;
   if (p.config.tipo !== "puntos" || p.anotaciones.length === 0) return "";
@@ -221,6 +227,12 @@ export function Marcador({ partida: p, abrirPanel }: { partida: Partida; abrirPa
           );
         })}
       </ul>
+      {esPorManos(p.config) && (
+        <button type="button" class="secundario panel" onClick={() => abrirPanel({ tipo: "mano" })}>
+          <Icono nombre="mas" />
+          Anotar mano
+        </button>
+      )}
       <div class="herramientas panel">
         {p.config.tipo === "puntos" && (
           <button type="button" onClick={() => abrirPanel({ tipo: "historial" })}>
