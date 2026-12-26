@@ -73,6 +73,17 @@ export async function abrirAlmacen(opciones: Opciones = {}): Promise<Almacen> {
           tx.done,
         ]);
       }),
+    cambiarFotos: (partida, nuevas, sobran) =>
+      intentar(async () => {
+        const tx = bd.transaction(["partidas", "fotos"], "readwrite");
+        const fotos = tx.objectStore("fotos");
+        await Promise.all([
+          tx.objectStore("partidas").put(partida),
+          ...nuevas.map((f) => fotos.put(f)),
+          ...sobran.map((id) => fotos.delete(id)),
+          tx.done,
+        ]);
+      }),
     borrarPartida: (partida) =>
       intentar(async () => {
         const tx = bd.transaction(["partidas", "deshacer", "fotos"], "readwrite");

@@ -1,11 +1,14 @@
 import { useState } from "preact/hooks";
-import type { ConfigJuego, Id, Juego } from "../datos/tipos";
+import type { ConfigJuego, Id, Juego, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { describirConfig, describirParticipantes } from "../logica/juegos";
-import { crearPartida, type Inicio } from "../logica/partida";
+import { nuevoId } from "../logica/azar";
+import { crearCon, individual, type Inicio } from "../logica/partida";
+import { MIN_PARA_FINAL, MIN_RONDAS } from "../logica/series";
 import { describirTiempo } from "../logica/tiempo";
 import { Avatar } from "./Avatar";
-import { Numero, Segmento } from "./Controles";
+import { Interruptor, Numero, Segmento } from "./Controles";
+import { armarEquipos, CamposEquipos, type Equipo, equiposNuevos } from "./Equipos";
 import { FormJugador } from "./FormJugador";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
@@ -15,9 +18,11 @@ interface Props {
   alCerrar: () => void;
   /** Jugadores ya elegidos, en orden de turno. */
   previos?: Id[];
+  /** "desempate", si resuelve el empate de la noche. */
+  papel?: Partida["papel"];
 }
 
-export function NuevaPartida({ alCerrar, previos = [] }: Props) {
+export function NuevaPartida({ alCerrar, previos = [], papel }: Props) {
   const tienda = useTienda();
   const [juego, setJuego] = useState<Juego>();
   const [config, setConfig] = useState<ConfigJuego>();
@@ -25,11 +30,18 @@ export function NuevaPartida({ alCerrar, previos = [] }: Props) {
   const [elegidos, setElegidos] = useState<Id[]>(() =>
     previos.filter((id) => tienda.visibles.some((j) => j.id === id)),
   );
+  const [porEquipos, setPorEquipos] = useState(false);
+  const [equipos, setEquipos] = useState<Equipo[]>(equiposNuevos);
+  /** Equipo de cada jugador al que se movió a mano. */
+  const [asignados, setAsignados] = useState<Record<Id, number>>({});
+  const [enSerie, setEnSerie] = useState(false);
+  const [rondas, setRondas] = useState<number | undefined>(3);
+  const [conFinal, setConFinal] = useState(false);
   const [vista, setVista] = useState<"base" | "jugador" | "reglas">("base");
 
   if (!juego || !config)
     return (
-      <Hoja titulo="Nueva partida" alCerrar={alCerrar}>
+      <Hoja titulo={papel === "desempate" ? "Partida de desempate" : "Nueva partida"} alCerrar={alCerrar}>
         <p>¿A qué van a jugar?</p>
         <ul class="lista">
           {tienda.juegos.map((j) => (
@@ -78,17 +90,39 @@ export function NuevaPartida({ alCerrar, previos = [] }: Props) {
   const { minParticipantes: min, maxParticipantes: max = Infinity } = config;
   const faltan = min - elegidos.length;
   const sobran = elegidos.length - max;
+  const conEquipos = config.permiteEquipos && porEquipos;
+  const jugadores = elegidos.map((id) => tienda.jugador(id)!);
+  const armados = conEquipos ? armarEquipos(equipos, asignados, jugadores) : [];
+  const competidores = conEquipos ? armados : jugadores.map(individual);
+  const admiteFinal = competidores.length >= MIN_PARA_FINAL;
   const problema =
     errorReglas ??
     (faltan > 0
       ? `${faltan === 1 ? "Falta" : "Faltan"} ${faltan} ${faltan === 1 ? "jugador" : "jugadores"}`
       : sobran > 0
         ? `${sobran === 1 ? "Sobra" : "Sobran"} ${sobran} ${sobran === 1 ? "jugador" : "jugadores"}`
-        : null);
+        : conEquipos && armados.some((e) => e.jugadores.length === 0)
+          ? "Hay un equipo sin nadie"
+          : enSerie && (rondas ?? 0) < MIN_RONDAS
+            ? `Una serie necesita ${MIN_RONDAS} rondas o más`
+            : null);
 
   const empezar = () => {
-    const jugadores = elegidos.map((id) => tienda.jugador(id)!);
-    const partida = crearPartida(juego, config, jugadores, inicio);
+    const partida = { ...crearCon(juego, config, competidores, inicio), papel: papel ?? ("normal" as const) };
+    if (enSerie && !papel) {
+      partida.serieId = nuevoId();
+      partida.papel = "ronda";
+      tienda.guardarSerie({
+        id: partida.serieId,
+        juegoId: juego.id,
+        juegoNombre: juego.nombre,
+        config: { ...config, inicio: inicio === "barajar" ? "sortear" : inicio },
+        participantes: competidores,
+        rondasPrevistas: rondas!,
+        conFinal: conFinal && admiteFinal,
+        creadaEn: Date.now(),
+      });
+    }
     tienda.empezar(partida);
     tienda.cambiarAjustes({ ultimaPantalla: "marcador" });
     if (config.usaTurnos && inicio !== "orden") {
@@ -147,6 +181,43 @@ export function NuevaPartida({ alCerrar, previos = [] }: Props) {
           <span>Nuevo</span>
         </button>
       </div>
+      {config.permiteEquipos && (
+        <Segmento
+          titulo="Cómo juegan"
+          valor={porEquipos ? 1 : 0}
+          opciones={[
+            { valor: 0, texto: "Cada quien" },
+            { valor: 1, texto: "Por equipos" },
+          ]}
+          alCambiar={(v) => setPorEquipos(v === 1)}
+        />
+      )}
+      {conEquipos && (
+        <CamposEquipos
+          equipos={equipos}
+          armados={armados}
+          total={elegidos.length}
+          alCambiar={setEquipos}
+          alMover={(id, e) => setAsignados({ ...asignados, [id]: e })}
+        />
+      )}
+      {!papel && (
+        <Segmento
+          titulo="Cuántas partidas"
+          valor={enSerie ? 1 : 0}
+          opciones={[
+            { valor: 0, texto: "Una" },
+            { valor: 1, texto: "Serie de rondas" },
+          ]}
+          alCambiar={(v) => setEnSerie(v === 1)}
+        />
+      )}
+      {enSerie && !papel && (
+        <div>
+          <Numero texto="Rondas" valor={rondas} alCambiar={setRondas} />
+          {admiteFinal && <Interruptor texto="Final entre los 2 mejores" valor={conFinal} alCambiar={setConFinal} />}
+        </div>
+      )}
       {config.usaTurnos && (
         <Segmento
           titulo="Quién empieza"

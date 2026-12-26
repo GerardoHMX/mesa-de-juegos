@@ -89,7 +89,6 @@ export interface EstadoTiempo {
 export interface Resultado {
   puestos: Id[][];
   empate: boolean;
-  desempate?: "compartido" | "partida" | "sorteo";
 }
 
 export interface Partida {
@@ -121,23 +120,39 @@ export interface PilaDeshacer {
   estados: Partida[];
 }
 
-export interface Serie {
-  id: Id;
-  nocheId: Id;
-  juegoId: Id;
-  rondasPrevistas: number;
-  conFinal: boolean;
-  estado: "rondas" | "final" | "terminada";
-  resultado?: Resultado;
+/** Lo que compite en una serie y se copia a cada ronda. */
+export type Competidor = Pick<Participante, "id" | "nombre" | "color" | "jugadores">;
+
+/** Cómo se resolvió un empate sin jugar. Solo vale mientras el empate sea entre los mismos. */
+export interface Decision {
+  entre: Id[];
+  metodo: "compartido" | "sorteo";
+  elegidos: Id[];
 }
 
+/** El avance y el resultado no se guardan: se calculan con sus partidas. */
+export interface Serie {
+  id: Id;
+  juegoId: Id;
+  juegoNombre: string;
+  config: ConfigJuego;
+  participantes: Competidor[];
+  rondasPrevistas: number;
+  conFinal: boolean;
+  /** Sorteo de quién pasa a la final. */
+  sorteoFinal?: Decision;
+  decision?: Decision;
+  creadaEn: number;
+}
+
+/** El ganador se calcula con las partidas de la noche. */
 export interface Noche {
   id: Id;
   nombre?: string;
   estado: "abierta" | "cerrada";
   inicio: number;
   fin?: number;
-  resultado?: Resultado;
+  decision?: Decision;
 }
 
 export interface Foto {

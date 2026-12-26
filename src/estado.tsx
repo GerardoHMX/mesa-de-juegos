@@ -1,13 +1,17 @@
 import { createContext } from "preact";
 import { useContext, useLayoutEffect, useReducer } from "preact/hooks";
 import { type Almacen, ErrorAlmacen, type MotivoFallo } from "./datos/almacen";
-import { type Ajustes, AZAR_INICIAL, type EstadoAzar, type Foto, type Id, type Juego, type Jugador, type Partida } from "./datos/tipos";
+import { type Ajustes, AZAR_INICIAL, type EstadoAzar, type Foto, type Id, type Juego, type Jugador, type Noche, type Participante, type Partida, type Serie } from "./datos/tipos";
+import { nuevoId } from "./logica/azar";
 import { unirJuegos } from "./logica/juegos";
 import { prepararAzar, soltarCubilete } from "./logica/mesa";
-import { participanteDe } from "./logica/partida";
-import { congelar, corre, detener, trasAccion, trasDeshacer } from "./logica/tiempo";
+import { clasificar } from "./logica/noches";
+import { crearCon, esEquipo, participanteDe, reabrir } from "./logica/partida";
+import { decidir, partidasDe, pasoSerie } from "./logica/series";
+import { congelar, corre, detener, pausar, trasAccion, trasDeshacer } from "./logica/tiempo";
 
 export const MAX_DESHACER = 60;
+export const LISTA = new Intl.ListFormat("es", { type: "conjunction" });
 
 /**
  * Datos de la app en memoria. Cada cambio se ve al momento y se guarda después;
@@ -18,6 +22,10 @@ export class Tienda {
   juegos: Juego[] = unirJuegos([]);
   partida: Partida | null = null;
   estados: Partida[] = [];
+  /** Partidas guardadas y terminadas, sin la que está en la mesa. */
+  archivo: Partida[] = [];
+  noches: Noche[] = [];
+  series: Serie[] = [];
   azar: EstadoAzar = AZAR_INICIAL;
   mensaje = "";
 
@@ -38,12 +46,16 @@ export class Tienda {
   async cargar() {
     const a = this.almacen;
     if (!a) return;
-    const [jugadores, juegos, partidas, azar] = await Promise.all([
+    const [jugadores, juegos, partidas, azar, noches, series] = await Promise.all([
       a.listar("jugadores"),
       a.listar("juegos"),
       a.listar("partidas"),
       a.leerAzar(),
+      a.listar("noches"),
+      a.listar("series"),
     ]);
+    this.noches = noches;
+    this.series = series;
     if (azar) this.azar = azar;
     this.jugadores = jugadores.sort((x, y) => x.creadoEn - y.creadoEn);
     this.guardados = juegos;
@@ -52,6 +64,7 @@ export class Tienda {
     const ultima = activas.sort((x, y) => y.actualizadaEn - x.actualizadaEn)[0];
     // El tiempo con la app cerrada no cuenta: el cronómetro vuelve en pausa.
     this.partida = ultima ? detener(ultima) : null;
+    this.archivo = partidas.filter((p) => p !== ultima);
     if (this.partida) this.estados = (await a.obtener("deshacer", this.partida.id))?.estados ?? [];
   }
 
@@ -108,7 +121,8 @@ export class Tienda {
   // ---------- Partida ----------
 
   empezar(partida: Partida) {
-    this.soltarPasos();
+    this.despejar();
+    this.asegurarNoche();
     this.partida = partida;
     this.estados = [];
     this.cambiarAzar((e) => prepararAzar(e, partida.config.azar));
@@ -123,6 +137,8 @@ export class Tienda {
     const ahora = Date.now();
     this.estados = [...this.estados, congelar(anterior, ahora)].slice(-MAX_DESHACER);
     this.partida = { ...trasAccion(anterior, nueva, ahora), actualizadaEn: ahora };
+    // Cuenta para la noche en que termina, salvo que se esté corrigiendo una antigua.
+    if (nueva.estado === "terminada") this.partida.nocheId ??= this.asegurarNoche().id;
     this.soltarDados(anterior);
     this.guardarPartida();
   }
@@ -132,7 +148,9 @@ export class Tienda {
     const actual = this.partida;
     if (!anterior || !actual) return;
     this.estados = this.estados.slice(0, -1);
-    this.partida = trasDeshacer(actual, anterior, Date.now());
+    // Las fotos y la nota no son jugadas: deshacer no las toca.
+    const { fotos, nota } = actual;
+    this.partida = { ...trasDeshacer(actual, anterior, Date.now()), fotos, nota };
     this.soltarDados(actual);
     this.guardarPartida();
   }
@@ -153,7 +171,7 @@ export class Tienda {
   /** Quien tira ahora, para anotarlo en las tiradas. */
   get quienTira() {
     const p = this.partida;
-    return p?.estado === "activa" ? participanteDe(p, p.turno.actual)?.nombre : undefined;
+    return p?.estado === "activa" && p.turno.actual ? this.nombreEn(p, p.turno.actual) : undefined;
   }
 
   cambiarAzar(cambio: (e: EstadoAzar) => EstadoAzar) {
@@ -171,17 +189,203 @@ export class Tienda {
 
   /** Deja la mesa libre. La partida terminada ya está guardada. */
   cerrarPartida() {
+    this.despejar();
+    this.emitir();
+  }
+
+  /** Quita la partida de la mesa: la terminada pasa al historial y la activa se guarda. */
+  private despejar() {
+    const p = this.partida;
+    if (!p) return;
+    if (p.estado === "activa") return this.guardarParaLuego();
     this.soltarPasos();
+    this.archivo = [...this.archivo, p];
     this.partida = null;
     this.estados = [];
-    this.emitir();
+  }
+
+  guardarParaLuego() {
+    const { partida: p, estados } = this;
+    if (p?.estado !== "activa") return;
+    const guardada: Partida = { ...pausar(p, Date.now()), estado: "guardada", actualizadaEn: Date.now() };
+    this.archivo = [...this.archivo, guardada];
+    this.partida = null;
+    this.estados = [];
+    this.guardar("partida", (a) => a.guardarPartida(guardada, estados));
+  }
+
+  /** Vuelve a poner en la mesa una partida guardada, con lo que se podía deshacer. */
+  async recuperar(id: Id) {
+    const p = this.archivo.find((x) => x.id === id && x.estado === "guardada");
+    if (!p) return;
+    const pasos = await this.almacen?.obtener("deshacer", id).catch(() => undefined);
+    this.poner(p, { ...p, estado: "activa" }, pasos?.estados ?? []);
+    this.asegurarNoche();
+    this.cambiarAzar((e) => prepararAzar(e, p.config.azar));
+  }
+
+  /** Abre una partida terminada para corregirla. Deshacer la deja como estaba. */
+  corregir(id: Id) {
+    const p = this.archivo.find((x) => x.id === id && x.estado === "terminada");
+    if (p) this.poner(p, reabrir(p), [p]);
+  }
+
+  private poner(vieja: Partida, nueva: Partida, estados: Partida[]) {
+    this.despejar();
+    this.archivo = this.archivo.filter((x) => x !== vieja);
+    this.partida = nueva;
+    this.estados = estados;
+    this.guardarPartida();
+  }
+
+  borrarPartida(id: Id) {
+    const p = this.archivo.find((x) => x.id === id);
+    if (!p) return;
+    this.archivo = this.archivo.filter((x) => x !== p);
+    this.guardar(`partida-${id}`, (a) => a.borrarPartida(p));
+    this.quitarSerieVacia(p.serieId);
+  }
+
+  buscar = (id: Id) => (this.partida?.id === id ? this.partida : this.archivo.find((p) => p.id === id));
+
+  /** Cambia la nota o las fotos, esté o no la partida en la mesa. */
+  anotarPartida(id: Id, cambios: { nota?: string; nuevas?: Foto[]; sobra?: Id }) {
+    const p = this.buscar(id);
+    if (!p) return;
+    const nuevas = cambios.nuevas ?? [];
+    for (const f of nuevas) this.urls.set(f.id, Promise.resolve(URL.createObjectURL(f.blob)));
+    const nueva: Partida = {
+      ...p,
+      nota: cambios.nota ?? p.nota,
+      fotos: [...p.fotos.filter((f) => f !== cambios.sobra), ...nuevas.map((f) => f.id)],
+    };
+    if (p === this.partida) this.partida = nueva;
+    else this.archivo = this.archivo.map((x) => (x === p ? nueva : x));
+    const copia = congelar(nueva, Date.now());
+    this.guardar(`partida-${id}`, (a) => a.cambiarFotos(copia, nuevas, cambios.sobra ? [cambios.sobra] : []));
+  }
+
+  get terminadas(): Partida[] {
+    const todas = this.partida ? [...this.archivo, this.partida] : this.archivo;
+    return todas.filter((p) => p.estado === "terminada");
+  }
+
+  get guardadas(): Partida[] {
+    return this.archivo.filter((p) => p.estado === "guardada").sort((a, b) => b.actualizadaEn - a.actualizadaEn);
+  }
+
+  /** Nombre de una persona dentro de una partida, aunque juegue en equipo. */
+  nombreEn(p: Partida, jugador: Id | null): string {
+    const x = participanteDe(p, jugador);
+    return (x && !esEquipo(x) ? x.nombre : this.jugador(jugador)?.nombre) ?? x?.nombre ?? "";
+  }
+
+  integrantes = (x: Pick<Participante, "jugadores">) => LISTA.format(x.jugadores.map((id) => this.jugador(id)?.nombre ?? "?"));
+
+  // ---------- Series ----------
+
+  serie = (id: Id | undefined) => this.series.find((s) => s.id === id);
+
+  paso = (s: Serie) => pasoSerie(s, this.terminadas);
+
+  get seriesAbiertas() {
+    return this.series.filter((s) => this.paso(s).tipo !== "fin").sort((a, b) => b.creadaEn - a.creadaEn);
+  }
+
+  guardarSerie(s: Serie) {
+    this.series = [...this.series.filter((x) => x.id !== s.id), s];
+    this.guardar(`serie-${s.id}`, (a) => a.guardar("series", s));
+  }
+
+  /** Continúa la serie: la partida que se dejó guardada o la que toca ahora. */
+  async seguirSerie(id: Id, desempate = false) {
+    const s = this.serie(id);
+    if (!s || (this.partida?.serieId === id && this.partida.estado === "activa")) return;
+    const pendiente = this.guardadas.find((p) => p.serieId === id);
+    if (pendiente) return this.recuperar(pendiente.id);
+    const paso = this.paso(s);
+    if (paso.tipo === "fin" || ((paso.tipo === "empate" || paso.tipo === "finalistas") && !desempate)) return;
+    const juegan = paso.tipo === "ronda" ? s.participantes : s.participantes.filter((x) => paso.entre.includes(x.id));
+    this.empezar({
+      ...crearCon({ id: s.juegoId, nombre: s.juegoNombre }, s.config, juegan),
+      serieId: id,
+      papel: paso.tipo === "ronda" ? "ronda" : paso.tipo === "final" ? "final" : "desempate",
+    });
+  }
+
+  decidirSerie(id: Id, metodo: "compartido" | "sorteo") {
+    const s = this.serie(id);
+    const paso = s && this.paso(s);
+    if (!s || !paso) return;
+    if (paso.tipo === "finalistas") this.guardarSerie({ ...s, sorteoFinal: decidir(paso.entre, "sorteo", paso.plazas) });
+    if (paso.tipo === "empate") this.guardarSerie({ ...s, decision: decidir(paso.entre, metodo) });
+  }
+
+  /** Borra la serie con todas sus partidas. */
+  borrarSerie(id: Id) {
+    const s = this.serie(id);
+    if (!s) return;
+    if (this.partida?.serieId === id) this.partida.estado === "activa" ? this.descartarPartida() : this.despejar();
+    for (const p of this.archivo.filter((x) => x.serieId === id)) this.borrarPartida(p.id);
+    this.series = this.series.filter((x) => x !== s);
+    this.guardar(`serie-${id}`, (a) => a.borrar("series", id));
+  }
+
+  /** Al descartar su única partida, la serie no llegó a existir. */
+  private quitarSerieVacia(id: Id | undefined) {
+    if (!id || this.partida?.serieId === id || this.archivo.some((p) => p.serieId === id)) return;
+    this.series = this.series.filter((s) => s.id !== id);
+    this.guardar(`serie-${id}`, (a) => a.borrar("series", id));
+  }
+
+  /** Sin rondas jugadas no hay nada que decidir. */
+  sinEmpezar = (s: Serie) => partidasDe(s, this.terminadas).length === 0;
+
+  // ---------- Noches ----------
+
+  get noche() {
+    return this.noches.find((n) => n.estado === "abierta");
+  }
+
+  clasificacion = (n: Noche) => clasificar(n, this.terminadas, this.series);
+
+  guardarNoche(n: Noche) {
+    this.noches = [...this.noches.filter((x) => x.id !== n.id), n];
+    this.guardar(`noche-${n.id}`, (a) => a.guardar("noches", n));
+  }
+
+  private asegurarNoche(): Noche {
+    if (!this.noche) this.guardarNoche({ id: nuevoId(), estado: "abierta", inicio: Date.now() });
+    return this.noche!;
+  }
+
+  decidirNoche(id: Id, metodo: "compartido" | "sorteo") {
+    const n = this.noches.find((x) => x.id === id);
+    if (n) this.guardarNoche({ ...n, decision: decidir(this.clasificacion(n).ganadores, metodo) });
+  }
+
+  /** No se puede con una partida activa: antes hay que guardarla o terminarla. */
+  cerrarNoche() {
+    const n = this.noche;
+    if (!n || this.partida?.estado === "activa") return;
+    this.despejar();
+    this.guardarNoche({ ...n, estado: "cerrada", fin: Date.now() });
+  }
+
+  reabrirNoche(id: Id) {
+    const n = this.noches.find((x) => x.id === id);
+    if (!n || this.noche) return;
+    const { fin: _, ...resto } = n;
+    this.guardarNoche({ ...resto, estado: "abierta" });
   }
 
   descartarPartida() {
     const partida = this.partida;
     this.partida = null;
     this.estados = [];
-    if (partida) this.guardar("partida", (a) => a.borrarPartida(partida));
+    if (!partida) return;
+    this.guardar("partida", (a) => a.borrarPartida(partida));
+    this.quitarSerieVacia(partida.serieId);
   }
 
   private guardarPartida() {
@@ -244,6 +448,9 @@ export class Tienda {
     this.partida = null;
     this.estados = [];
     this.azar = AZAR_INICIAL;
+    this.archivo = [];
+    this.noches = [];
+    this.series = [];
     this.urls.clear();
     this.fallos.clear();
     this.emitir();

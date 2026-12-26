@@ -1,4 +1,4 @@
-import type { Id } from "../datos/tipos";
+import type { Id, Partida } from "../datos/tipos";
 
 export type Panel =
   | { tipo: "mesa" }
@@ -6,6 +6,9 @@ export type Panel =
   | { tipo: "tiempo" }
   | { tipo: "reloj" }
   | { tipo: "terminar"; ganador?: Id }
-  | { tipo: "nueva"; previos?: Id[] };
+  | { tipo: "nueva"; previos?: Id[]; papel?: Partida["papel"] }
+  | { tipo: "noche" }
+  | { tipo: "guardar" }
+  | { tipo: "serie"; id: Id };
 
 export type AbrirPanel = (panel: Panel) => void;

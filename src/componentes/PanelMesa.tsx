@@ -3,6 +3,7 @@ import type { Id, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
 import * as L from "../logica/partida";
 import { Avatar, AvatarDe } from "./Avatar";
+import { Segmento } from "./Controles";
 import { FormJugador } from "./FormJugador";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
@@ -13,6 +14,8 @@ const SITUACION = { activo: "", eliminado: "Eliminado", retirado: "Se retiró", 
 export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar: () => void }) {
   const tienda = useTienda();
   const [vista, setVista] = useState<"mesa" | "agregar" | "nuevo">("mesa");
+  const equipos = p.participantes.filter(L.esEquipo);
+  const [equipo, setEquipo] = useState(equipos[0]?.id);
   const [elegido, setElegido] = useState<Id | null>(null);
   // Durante el arrastre el orden vive aquí: se guarda una sola vez, al soltar.
   const [arrastre, setArrastre] = useState<{ id: Id; orden: Id[] } | null>(null);
@@ -27,7 +30,7 @@ export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar
   };
 
   const agregar = (j: { id: Id; nombre: string } | undefined) => {
-    if (j) tienda.actuar((q) => L.agregarJugador(q, j));
+    if (j) tienda.actuar((q) => L.agregarJugador(q, j, equipo));
     setVista("mesa");
   };
 
@@ -40,6 +43,15 @@ export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar
   if (vista === "agregar")
     return (
       <Hoja titulo="Añadir a la partida" alCerrar={alCerrar} alVolver={() => setVista("mesa")}>
+        {equipos.length > 0 && (
+          <Segmento
+            titulo="En qué equipo"
+            apilado
+            valor={equipo!}
+            opciones={equipos.map((x) => ({ valor: x.id, texto: x.nombre }))}
+            alCambiar={setEquipo}
+          />
+        )}
         <div class="rejilla-jugadores">
           {tienda.visibles
             .filter((j) => !L.participanteDe(p, j.id))
@@ -59,7 +71,7 @@ export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar
       </Hoja>
     );
 
-  const lleno = p.config.maxParticipantes !== undefined && p.participantes.length >= p.config.maxParticipantes;
+  const lleno = p.config.maxParticipantes !== undefined && p.turno.orden.length >= p.config.maxParticipantes;
 
   return (
     <Hoja titulo={usaTurnos ? "Turnos y jugadores" : "Jugadores"} alCerrar={alCerrar}>
@@ -89,21 +101,26 @@ export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar
           const abierto = elegido === id;
           const poner = (estado: typeof x.estado) => tienda.actuar((q) => L.cambiarEstado(q, x.id, estado));
           const enTurno = p.turno.actual === id;
+          const nombre = tienda.nombreEn(p, id);
+          const enEquipo = L.esEquipo(x);
+          const seFue = x.jugadoresRetirados.includes(id);
+          const juega = x.estado === "activo" && !seFue;
+          const situacion = enTurno ? "Tiene el turno" : seFue ? SITUACION.retirado : SITUACION[x.estado];
           return (
             <li key={id} class={arrastre?.id === id ? "moviendo" : ""}>
               <div class="mesa-fila">
                 <button type="button" class="mesa-quien" aria-expanded={abierto} onClick={() => setElegido(abierto ? null : id)}>
-                  <AvatarDe id={id} nombre={x.nombre} tam={42} />
+                  <AvatarDe id={id} nombre={nombre} tam={42} />
                   <span>
-                    {x.nombre}
-                    <small>{enTurno ? "Tiene el turno" : SITUACION[x.estado]}</small>
+                    {nombre}
+                    <small>{[enEquipo && x.nombre, situacion].filter(Boolean).join(" · ")}</small>
                   </span>
                 </button>
                 {usaTurnos && (
                   <button
                     type="button"
                     class="asa"
-                    aria-label={`Mover a ${x.nombre}, posición ${i + 1} de ${orden.length}. Usa las flechas arriba y abajo.`}
+                    aria-label={`Mover a ${nombre}, posición ${i + 1} de ${orden.length}. Usa las flechas arriba y abajo.`}
                     onKeyDown={(e) => {
                       const paso = { ArrowUp: -1, ArrowDown: 1 }[e.key];
                       if (!paso) return;
@@ -138,22 +155,22 @@ export function PanelMesa({ partida: p, alCerrar }: { partida: Partida; alCerrar
               </div>
               {abierto && (
                 <div class="acciones-jugador">
-                  {usaTurnos && x.estado === "activo" && !enTurno && (
+                  {usaTurnos && juega && !enTurno && (
                     <button type="button" onClick={() => tienda.actuar((q) => L.elegirTurno(q, id))}>
                       Darle el turno
                     </button>
                   )}
-                  {x.estado === "activo" ? (
+                  {juega ? (
                     <>
                       <button type="button" onClick={() => poner("eliminado")}>
-                        Eliminar
+                        {enEquipo ? "Eliminar al equipo" : "Eliminar"}
                       </button>
-                      <button type="button" onClick={() => poner("retirado")}>
+                      <button type="button" onClick={() => tienda.actuar((q) => L.retirarJugador(q, id))}>
                         Se retira
                       </button>
                     </>
                   ) : (
-                    <button type="button" onClick={() => poner("activo")}>
+                    <button type="button" onClick={() => tienda.actuar((q) => L.volverJugador(q, id))}>
                       Vuelve a jugar
                     </button>
                   )}

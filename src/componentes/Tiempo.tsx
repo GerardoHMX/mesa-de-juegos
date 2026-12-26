@@ -1,7 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
-import { participanteDe, pasarTurno } from "../logica/partida";
+import { pasarTurno } from "../logica/partida";
 import { agotado, configurarTiempo, corre, iniciar, leerTiempo, pausar, reiniciar, textoTiempo } from "../logica/tiempo";
 import { parar, ponerVolumen, reproducir } from "../plataforma/audio";
 import { CamposTiempo } from "./CamposTiempo";
@@ -10,6 +10,7 @@ import { Icono } from "./Iconos";
 import type { AbrirPanel } from "./paneles";
 
 const APURO_MS = 5000;
+const deADos = (p: Partida) => p.participantes.length === 2 && p.turno.orden.length === 2;
 
 /** Hora actual. Solo repinta a menudo a quien la usa y mientras el reloj corre. */
 export function useAhora(p: Partida): number {
@@ -61,7 +62,7 @@ export function AvisoTiempo({ partida: p, abrirPanel }: { partida: Partida; abri
   const tienda = useTienda();
   const quien = agotado(p, useAhora(p));
   if (!quien) return null;
-  const nombre = participanteDe(p, quien)?.nombre;
+  const nombre = quien === "todos" ? "" : tienda.nombreEn(p, quien);
   const doble = p.config.tiempo.modo === "doble";
   // Con dos jugadores, se propone que gane el otro. Hay que confirmarlo.
   const rival = p.participantes.length === 2 ? p.participantes.find((x) => !x.jugadores.includes(quien)) : undefined;
@@ -101,7 +102,7 @@ export function PanelTiempo({ partida: p, alCerrar, abrirPanel }: {
               const suyo = id ? leerTiempo(p, ahora, id) : ms;
               return (
                 <p key={id ?? ""} class={id && id !== p.turno.actual ? "" : claseTiempo(p, suyo)}>
-                  {id && <span>{participanteDe(p, id)?.nombre}</span>}
+                  {id && <span>{tienda.nombreEn(p, id)}</span>}
                   <strong>{textoDe(p, suyo)}</strong>
                 </p>
               );
@@ -120,7 +121,7 @@ export function PanelTiempo({ partida: p, alCerrar, abrirPanel }: {
               {marcha ? "Pausar" : "Iniciar"}
             </button>
           </div>
-          {c.modo === "doble" && p.participantes.length === 2 && (
+          {c.modo === "doble" && deADos(p) && (
             <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "reloj" })}>
               Ver a pantalla completa
             </button>
@@ -132,7 +133,7 @@ export function PanelTiempo({ partida: p, alCerrar, abrirPanel }: {
         <CamposTiempo
           valor={c}
           conTurnos={p.config.usaTurnos}
-          admiteDoble={p.config.usaTurnos && p.participantes.length === 2}
+          admiteDoble={p.config.usaTurnos && deADos(p)}
           alCambiar={(nuevo) => tienda.ajustarTiempo((q) => configurarTiempo(q, nuevo))}
         />
       </div>

@@ -1,4 +1,5 @@
 export const LADO_JUGADOR = 256;
+export const LADO_TABLERO = 1600;
 
 /** Lee una foto respetando su orientación y la reduce para poder recortarla con fluidez. */
 export async function leerFoto(archivo: File, maximo = 1024): Promise<HTMLCanvasElement> {

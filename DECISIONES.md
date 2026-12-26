@@ -22,7 +22,7 @@ Completan o corrigen la especificación 1.0.
 - **Mano:** cada anotación de puntos cuenta como una mano.
 - **Repetir turno:** no cambia de jugador, pero la barra cuenta las repeticiones.
 - **Puestos en juegos por puntos:** quien sigue jugando va delante de los eliminados, y estos, de quienes se retiraron.
-- **Una sola partida:** mientras no se puedan guardar para otro día, hay que terminar o descartar la actual antes de empezar otra.
+- **Una sola partida activa:** desde la fase 4, al abrir una guardada se guarda la actual.
 - **Deshacer:** conserva 60 pasos, también al cerrar la app.
 - **Guardado:** los cambios hechos a un juego incluido se guardan aparte, para poder restaurarlo.
 
@@ -39,9 +39,19 @@ Completan o corrigen la especificación 1.0.
 - **Azar y deshacer:** las tiradas no se deshacen. Se conservan al cerrar la app y se limpian al empezar otra partida.
 - **Cubilete:** al cambiar el turno se sueltan los dados y la jugada queda en la lista. No se reconocen escaleras.
 
-## Para fases posteriores
+## Fase 4
 
-- **Noches:** las partidas terminadas en la fase 2 no pertenecen a ninguna noche. Al añadirlas habrá que agruparlas por fecha.
+- **Noche:** se abre sola con la primera partida y se cierra a mano. Solo hay una abierta. El inicio avisa si quedó abierta de otro día.
+- **Partidas anteriores:** las terminadas antes de la versión 0.5.0 se agrupan en noches por fecha. Lo jugado antes de las 6 de la mañana pertenece a la noche anterior.
+- **Resultados calculados:** la clasificación de la noche, el avance de la serie y las estadísticas salen siempre de las partidas terminadas. Al corregir o borrar una, todo se recalcula.
+- **Empates decididos:** un sorteo o una victoria compartida valen mientras el empate sea entre las mismas personas. Si una corrección lo cambia, se vuelve a preguntar.
+- **Desempate de la noche:** decide el ganador sin sumar una victoria. En las estadísticas cuenta como otra partida.
+- **Serie:** su victoria cuenta en la noche en que acaba. Una plaza en la final se juega o se sortea, pero no se comparte.
+- **Equipos:** quien se retira de su equipo no recibe la victoria. Sin nombre propio, el equipo toma el de sus integrantes.
+- **Fotos del tablero:** se reducen a 1600 píxeles por lado. Deshacer no toca las fotos ni la nota.
+- **Corregir una partida terminada:** se reabre en el marcador y conserva su fecha y su noche.
+- **Borrar una partida de una serie:** borra la serie completa.
+- **Aplausos:** se rehicieron con palmadas más suaves y eco de sala.
 
 ## Propuestas pendientes de confirmar
 

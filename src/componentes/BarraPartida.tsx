@@ -16,35 +16,12 @@ const TEXTO_AVISO: Record<AvisoFin["motivo"], (nombre: string) => string> = {
 export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abrirPanel: AbrirPanel }) {
   const tienda = useTienda();
 
-  if (p.estado === "terminada") {
-    const siguiente = () => {
-      const nueva = revancha(p);
-      const ids = nueva.turno.orden;
-      // Si se retiró alguien puede faltar gente: se vuelve a elegir.
-      if (ids.length < p.config.minParticipantes) return abrirPanel({ tipo: "nueva", previos: ids });
-      tienda.empezar(nueva);
-    };
-    return (
-      <div class="acciones panel columna">
-        <button type="button" class="principal" onClick={siguiente}>
-          Revancha
-        </button>
-        <div class="pareja">
-          <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "nueva", previos: p.turno.orden })}>
-            Otro juego
-          </button>
-          <button type="button" class="secundario" onClick={() => tienda.cerrarPartida()}>
-            Cerrar
-          </button>
-        </div>
-      </div>
-    );
-  }
+  if (p.estado === "terminada") return <BarraFin partida={p} abrirPanel={abrirPanel} />;
 
   const { usaTurnos, permiteCambiarSentido } = p.config;
   const actual = participanteDe(p, p.turno.actual);
   const idDespues = siguienteDe(p);
-  const despues = idDespues === p.turno.actual ? undefined : participanteDe(p, idDespues);
+  const despues = idDespues === p.turno.actual ? "" : tienda.nombreEn(p, idDespues);
   const aviso = avisoFin(p);
   const horario = p.turno.sentido === 1;
   const veces = p.turno.repeticiones;
@@ -73,12 +50,12 @@ export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abr
               <button type="button" class="turno" onClick={() => abrirPanel({ tipo: "mesa" })}>
                 {actual ? (
                   <>
-                    <AvatarDe id={p.turno.actual!} nombre={actual.nombre} />
+                    <AvatarDe id={p.turno.actual!} nombre={tienda.nombreEn(p, p.turno.actual)} />
                     <span aria-live="polite">
-                      <strong>Turno de {actual.nombre}</strong>
+                      <strong>Turno de {tienda.nombreEn(p, p.turno.actual)}</strong>
                       <small>
                         {veces > 0 && `Repite${veces > 1 ? ` (${veces} veces)` : ""}. `}
-                        {despues ? `Después, ${despues.nombre}` : "No queda nadie más"}
+                        {despues ? `Después, ${despues}` : "No queda nadie más"}
                       </small>
                     </span>
                   </>
@@ -120,5 +97,60 @@ export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abr
         )}
       </div>
     </>
+  );
+}
+
+/** Qué hacer al terminar: seguir la serie o jugar otra. */
+function BarraFin({ partida: p, abrirPanel }: { partida: Partida; abrirPanel: AbrirPanel }) {
+  const tienda = useTienda();
+  const serie = tienda.serie(p.serieId);
+  const paso = serie && tienda.paso(serie);
+  const enSerie = serie && paso && paso.tipo !== "fin";
+
+  const otraVez = () => {
+    const nueva = revancha(p);
+    const ids = nueva.turno.orden;
+    // Si se retiró alguien puede faltar gente: se vuelve a elegir.
+    if (ids.length < p.config.minParticipantes) return abrirPanel({ tipo: "nueva", previos: ids });
+    tienda.empezar(nueva);
+  };
+
+  return (
+    <div class="acciones panel columna">
+      {enSerie ? (
+        <button
+          type="button"
+          class="principal"
+          onClick={() =>
+            paso.tipo === "ronda" || paso.tipo === "final"
+              ? void tienda.seguirSerie(serie.id)
+              : abrirPanel({ tipo: "serie", id: serie.id })
+          }
+        >
+          {paso.tipo === "ronda" ? `Jugar la ronda ${paso.numero}` : paso.tipo === "final" ? "Jugar la final" : "Resolver el empate"}
+        </button>
+      ) : (
+        <button type="button" class="principal" onClick={otraVez}>
+          Revancha
+        </button>
+      )}
+      <div class="pareja trio">
+        {enSerie ? (
+          <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "serie", id: serie.id })}>
+            Serie
+          </button>
+        ) : (
+          <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "nueva", previos: p.turno.orden })}>
+            Otro juego
+          </button>
+        )}
+        <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "noche" })}>
+          Noche
+        </button>
+        <button type="button" class="secundario" onClick={() => tienda.cerrarPartida()}>
+          Cerrar
+        </button>
+      </div>
+    </div>
   );
 }

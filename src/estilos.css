@@ -688,7 +688,7 @@ h1 small {
   width: 2em;
 }
 
-.puestos span:not(.avatar) {
+.puestos span:not(.avatar-equipo):not(.avatar) {
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1745,6 +1745,334 @@ input[type="range"] {
 
 .reloj-centro .redondo {
   background: var(--panel-solido);
+}
+
+/* ---------- Competición e historial ---------- */
+
+.avatar-equipo.avatar-equipo {
+  display: block;
+  flex: none;
+  position: relative;
+  width: var(--tam);
+  height: var(--tam);
+  border-radius: 32%;
+}
+
+.avatar-equipo .avatar {
+  position: absolute;
+  top: 8%;
+  left: 6%;
+}
+
+.avatar-equipo .avatar + .avatar {
+  inset: auto 6% 8% auto;
+}
+
+/* Las caras se distinguen del fondo aunque compartan color. */
+.avatar-equipo .avatar {
+  box-shadow: 0 0 0 1.5px #fff;
+}
+
+.compacta .avatar-equipo .avatar {
+  --tam: 26px !important;
+}
+
+.pareja.trio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.trio .secundario {
+  padding-inline: 4px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.equipos {
+  display: grid;
+  gap: 10px;
+}
+
+.equipos > p {
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+.equipos section {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 3px solid;
+  border-radius: 20px;
+}
+
+.equipo-nombre {
+  display: grid;
+  grid-template-columns: 46px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-equipo {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+
+.fichas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 44px;
+  align-items: center;
+}
+
+.fichas button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 4px 14px 4px 7px;
+  border-radius: 99px;
+  background: var(--control);
+  font-weight: 600;
+  text-align: start;
+}
+
+.fichas p {
+  color: var(--tinta-suave);
+}
+
+.tarjeta {
+  display: grid;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 26px;
+}
+
+.tarjeta h2 {
+  font-size: 20px;
+}
+
+.hoja .tarjeta {
+  background: var(--control);
+  border: 0;
+  box-shadow: none;
+}
+
+.tarjeta-boton,
+.cabeza-noche {
+  width: 100%;
+  grid-template-columns: 1fr 24px;
+  align-items: center;
+  text-align: start;
+}
+
+.tarjeta-boton strong,
+.cabeza-noche strong {
+  display: block;
+  font-size: 19px;
+  line-height: 1.25;
+}
+
+.tarjeta-boton small,
+.cabeza-noche small,
+.puestos span small {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--tinta-suave);
+}
+
+.puestos output small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.ganador-noche {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 21px;
+  line-height: 1.25;
+}
+
+.ganador-noche svg {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  color: #7a4b00;
+  fill: #ffc400;
+}
+
+.grupo-botones {
+  display: grid;
+  gap: 10px;
+}
+
+.fila-lista {
+  min-height: 60px;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  align-items: center;
+  gap: 14px;
+  font-weight: 600;
+}
+
+img.insignia {
+  object-fit: cover;
+}
+
+.lista button {
+  padding-block: 6px;
+}
+
+.fotos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.fotos > button {
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--control);
+}
+
+.fotos > button:only-of-type {
+  grid-column: 1 / -1;
+}
+
+.fotos img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.foto-grande {
+  display: block;
+  width: 100%;
+  border-radius: 16px;
+}
+
+.pareja .campo {
+  min-width: 0;
+}
+
+.campo textarea,
+.campo input[type="date"] {
+  width: 100%;
+  min-height: 50px;
+  padding: 11px 14px;
+  border: 1.5px solid var(--contorno);
+  border-radius: 14px;
+  background: var(--campo);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+  min-width: 0;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filtros .campo {
+  flex: 1 1 135px;
+  min-width: 0;
+}
+
+.filtros .campo > span {
+  margin-bottom: 4px;
+  font-size: 15px;
+}
+
+.resumenes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resumenes li {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+  border-top: 1px solid var(--linea);
+}
+
+.resumenes strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.resumenes p {
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+.resumenes output {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: end;
+}
+
+.resumenes output small {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.juego-resumen > header {
+  position: static;
+  margin: 0;
+  padding: 8px 0;
+}
+
+.juego-resumen > header h3 {
+  flex: 1;
+}
+
+.juego-resumen > header span:last-child {
+  font-size: 15px;
+  color: var(--tinta-suave);
+}
+
+.cabeza-noche {
+  display: grid;
+  min-height: 60px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: var(--control);
+}
+
+.cara-a-cara {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.cara-a-cara > div {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 16px 8px;
+  border-radius: 22px;
+  background: var(--control);
+}
+
+.cara-a-cara strong {
+  margin-top: 6px;
+  font-size: 46px;
+  line-height: 1;
 }
 
 @media (min-width: 640px) {

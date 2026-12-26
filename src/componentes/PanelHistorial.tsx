@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import type { Anotacion, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { corregir } from "../logica/partida";
-import { AvatarDe } from "./Avatar";
+import { AvatarParticipante } from "./Avatar";
 import { Hoja } from "./Hoja";
 import { EntradaPuntos, numero } from "./Marcador";
 
@@ -35,7 +35,7 @@ export function PanelHistorial({ partida: p, alCerrar }: { partida: Partida; alC
               <li key={a.id}>
                 <button type="button" onClick={() => setEditada(a)}>
                   <small>Mano {a.mano}</small>
-                  <AvatarDe id={nombre(a).jugadores[0]!} nombre={nombre(a).nombre} tam={32} />
+                  <AvatarParticipante x={nombre(a)} tam={32} />
                   <span>{nombre(a).nombre}</span>
                   <b>{a.puntos > 0 ? `+${a.puntos}` : numero(a.puntos)}</b>
                 </button>

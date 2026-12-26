@@ -94,6 +94,11 @@ export function CamposConfig({ config: c, alCambiar }: { config: ConfigJuego; al
         <Numero texto="Mínimo" valor={c.minParticipantes || undefined} alCambiar={(v) => poner({ minParticipantes: v ?? 0 })} />
         <Numero texto="Máximo" valor={c.maxParticipantes} vacio="Sin límite" alCambiar={(maxParticipantes) => poner({ maxParticipantes })} />
       </fieldset>
+      <Interruptor
+        texto="Se puede jugar por equipos"
+        valor={c.permiteEquipos}
+        alCambiar={(permiteEquipos) => poner({ permiteEquipos })}
+      />
       <fieldset class="grupo">
         <legend>Turnos</legend>
         <Interruptor texto="Llevar los turnos" valor={c.usaTurnos} alCambiar={(usaTurnos) => poner({ usaTurnos })} />

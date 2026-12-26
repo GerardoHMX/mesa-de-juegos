@@ -1,12 +1,21 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
-import type { Partida } from "../datos/tipos";
-import { useTienda } from "../estado";
+import type { Competidor, Partida } from "../datos/tipos";
+import { LISTA, useTienda } from "../estado";
 import { totales } from "../logica/partida";
-import { AvatarDe } from "./Avatar";
+import { AvatarParticipante } from "./Avatar";
 import { Icono } from "./Iconos";
 import { numero } from "./Marcador";
+import type { AbrirPanel } from "./paneles";
+import { TarjetaSerie } from "./Series";
 
-const lista = new Intl.ListFormat("es", { type: "conjunction" });
+/** "Ganó Ana" o, si el equipo se llama como sus integrantes, "Ganaron Ana y Luis". */
+export function useTextoGanador() {
+  const tienda = useTienda();
+  return (xs: Pick<Competidor, "nombre" | "jugadores">[]) => {
+    const varios = xs.length > 1 || (xs[0]!.jugadores.length > 1 && xs[0]!.nombre === tienda.integrantes(xs[0]!));
+    return `${varios ? "Ganaron" : "Ganó"} ${LISTA.format(xs.map((x) => x.nombre))}`;
+  };
+}
 
 export function TablaPuestos({ partida: p, puestos }: { partida: Partida; puestos: string[][] }) {
   const suma = totales(p);
@@ -21,7 +30,7 @@ export function TablaPuestos({ partida: p, puestos }: { partida: Partida; puesto
           return (
             <li key={id}>
               <b>{este}.º</b>
-              <AvatarDe id={x.jugadores[0]!} nombre={x.nombre} tam={36} />
+              <AvatarParticipante x={x} tam={36} />
               <span>{x.nombre}</span>
               {p.config.tipo === "puntos" && <output>{numero(suma.get(id)!)}</output>}
             </li>
@@ -32,14 +41,16 @@ export function TablaPuestos({ partida: p, puestos }: { partida: Partida; puesto
   );
 }
 
-export function Resultado({ partida: p }: { partida: Partida }) {
+export function Resultado({ partida: p, abrirPanel }: { partida: Partida; abrirPanel: AbrirPanel }) {
   const tienda = useTienda();
+  const textoGanador = useTextoGanador();
+  const serie = tienda.serie(p.serieId);
   const raiz = useRef<HTMLDivElement>(null);
   // La lista podía estar desplazada: el resultado se ve desde arriba.
   useLayoutEffect(() => raiz.current?.closest("section[role=tabpanel]")?.scrollTo(0, 0), []);
   const { puestos, empate } = p.resultado!;
   const primeros = (puestos[0] ?? []).map((id) => p.participantes.find((x) => x.id === id)!);
-  const nombres = lista.format(primeros.map((x) => x.nombre));
+  const nombres = LISTA.format(primeros.map((x) => x.nombre));
   return (
     <div ref={raiz} class="marcador">
       <section class="panel resultado" aria-live="polite">
@@ -47,11 +58,11 @@ export function Resultado({ partida: p }: { partida: Partida }) {
           {!empate && <Icono nombre="corona" grosor={2} />}
           <div>
             {primeros.slice(0, 4).map((x) => (
-              <AvatarDe key={x.id} id={x.jugadores[0]!} nombre={x.nombre} tam={!empate ? 104 : primeros.length > 2 ? 56 : 72} />
+              <AvatarParticipante key={x.id} x={x} tam={!empate ? 104 : primeros.length > 2 ? 56 : 72} />
             ))}
           </div>
         </div>
-        <h2>{empate ? "Empate" : `¡Ganó ${nombres}!`}</h2>
+        <h2>{empate ? "Empate" : `¡${textoGanador(primeros)}!`}</h2>
         {empate && <p>{nombres}</p>}
         {(puestos.length > 1 || p.config.tipo === "puntos") && <TablaPuestos partida={p} puestos={puestos} />}
         {tienda.estados.length > 0 && (
@@ -60,6 +71,7 @@ export function Resultado({ partida: p }: { partida: Partida }) {
           </button>
         )}
       </section>
+      {serie && <TarjetaSerie serie={serie} abrirPanel={abrirPanel} conAcciones={false} />}
     </div>
   );
 }

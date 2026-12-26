@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
-import type { Id, Jugador } from "../datos/tipos";
+import type { Competidor, Id, Jugador } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { letras } from "../logica/jugadores";
+import { esEquipo } from "../logica/partida";
 import { Cara } from "./Caras";
 
 function Foto({ id }: { id: Id }) {
@@ -42,4 +43,17 @@ const DESCONOCIDO: Datos = { nombre: "", color: "#5a6072", iniciales: 0 };
 export function AvatarDe({ id, nombre, tam }: { id: Id; nombre: string; tam?: number }) {
   const jugador = useTienda().jugador(id) ?? { ...DESCONOCIDO, nombre, iniciales: 1 as const };
   return <Avatar jugador={jugador} {...(tam ? { tam } : {})} />;
+}
+
+/** Un equipo se representa con su color y las caras de sus integrantes. */
+export function AvatarParticipante({ x, tam = 48 }: { x: Competidor; tam?: number }) {
+  if (!esEquipo(x)) return <AvatarDe id={x.jugadores[0]!} nombre={x.nombre} tam={tam} />;
+  const caras = x.jugadores.slice(0, 2);
+  return (
+    <span class="avatar-equipo" style={{ background: x.color, "--tam": `${tam}px` }} aria-hidden="true">
+      {caras.map((id) => (
+        <AvatarDe key={id} id={id} nombre={x.nombre} tam={Math.round(tam * 0.56)} />
+      ))}
+    </span>
+  );
 }

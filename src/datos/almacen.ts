@@ -21,6 +21,8 @@ export interface Almacen {
   guardar<C extends NombreColeccion>(coleccion: C, dato: Colecciones[C]): Promise<void>;
   /** Guarda la partida y sus pasos de deshacer a la vez, o nada. */
   guardarPartida(partida: Partida, estados: Partida[]): Promise<void>;
+  /** Guarda la partida a la vez que añade o quita sus fotos. */
+  cambiarFotos(partida: Partida, nuevas: Foto[], sobran: string[]): Promise<void>;
   /** Quita la partida con sus pasos y sus fotos. */
   borrarPartida(partida: Partida): Promise<void>;
   /** Guarda el jugador y sustituye su foto en la misma operación. */

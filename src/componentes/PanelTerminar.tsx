@@ -2,13 +2,19 @@ import { useState } from "preact/hooks";
 import type { Id, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { calcularResultado, faltaGanador, terminar } from "../logica/partida";
-import { AvatarDe } from "./Avatar";
+import { AvatarParticipante } from "./Avatar";
 import { BorrarConAviso } from "./Controles";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
+import type { AbrirPanel } from "./paneles";
 import { TablaPuestos } from "./Resultado";
 
-export function PanelTerminar({ partida: p, ganador, alCerrar }: { partida: Partida; ganador?: Id; alCerrar: () => void }) {
+export function PanelTerminar({ partida: p, ganador, alCerrar, abrirPanel }: {
+  partida: Partida;
+  ganador?: Id;
+  alCerrar: () => void;
+  abrirPanel: AbrirPanel;
+}) {
   const tienda = useTienda();
   const [elegido, setElegido] = useState<Id | "empate" | undefined>(ganador);
   const elegir = faltaGanador(p);
@@ -24,7 +30,7 @@ export function PanelTerminar({ partida: p, ganador, alCerrar }: { partida: Part
             {activos.map((x) => (
               <label key={x.id}>
                 <input type="radio" name="ganador" checked={elegido === x.id} onChange={() => setElegido(x.id)} />
-                <AvatarDe id={x.jugadores[0]!} nombre={x.nombre} tam={40} />
+                <AvatarParticipante x={x} tam={40} />
                 <span>{x.nombre}</span>
                 <Icono nombre="marcado" grosor={3} />
               </label>
@@ -55,6 +61,9 @@ export function PanelTerminar({ partida: p, ganador, alCerrar }: { partida: Part
         }}
       >
         {elegir && !elegido ? "Elige quién ganó" : "Terminar"}
+      </button>
+      <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "guardar" })}>
+        Guardar para otro día
       </button>
       <BorrarConAviso
         texto="Descartar partida"

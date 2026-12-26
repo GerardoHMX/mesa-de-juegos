@@ -6,11 +6,15 @@ import { AjustesMesa } from "./AjustesMesa";
 import { Avatar } from "./Avatar";
 import { Segmento } from "./Controles";
 import { EliminarApp } from "./EliminarApp";
+import { Estadisticas, FILTRO_INICIAL } from "./Estadisticas";
 import { FormJugador } from "./FormJugador";
+import { FichaPartida, Guardadas } from "./Guardadas";
 import { GuiaInstalacion } from "./GuiaInstalacion";
 import { Hoja } from "./Hoja";
 import { Icono, type NombreIcono } from "./Iconos";
 import { Juegos } from "./Juegos";
+import { fecha, Noche } from "./Noche";
+import type { AbrirPanel } from "./paneles";
 
 interface Seccion {
   id: NombreIcono;
@@ -20,11 +24,11 @@ interface Seccion {
 }
 
 const SECCIONES: Seccion[] = [
-  { id: "noche", nombre: "Noche y clasificación", color: "#4b57d6", vacio: "Todavía no se pueden llevar noches de juegos. Tus partidas terminadas ya se guardan." },
-  { id: "guardadas", nombre: "Partidas guardadas", color: "#0b7f6d", vacio: "Todavía no se pueden guardar partidas para otro día. La partida en curso se guarda sola." },
+  { id: "noche", nombre: "Noche y clasificación", color: "#4b57d6" },
+  { id: "guardadas", nombre: "Partidas guardadas", color: "#0b7f6d" },
   { id: "jugadores", nombre: "Jugadores frecuentes", color: "#d81e5b" },
   { id: "juegos", nombre: "Juegos y configuraciones", color: "#c25400" },
-  { id: "estadisticas", nombre: "Estadísticas e historial", color: "#0a66d8", vacio: "Todavía no están disponibles. Tus partidas terminadas ya se guardan para calcularlas." },
+  { id: "estadisticas", nombre: "Estadísticas e historial", color: "#0a66d8" },
   { id: "ajustes", nombre: "Ajustes", color: "#5a6072" },
   { id: "copia", nombre: "Copia de seguridad", color: "#0b7285", vacio: "Todavía no se pueden hacer copias de seguridad." },
   { id: "instalar", nombre: "Instalar la app", color: "#16171b" },
@@ -127,20 +131,33 @@ function Jugadores({ editar }: { editar: (j: Jugador | "nuevo") => void }) {
   );
 }
 
-export function Menu({ alCerrar }: { alCerrar: () => void }) {
+export function Menu({ alCerrar, abrirPanel }: { alCerrar: () => void; abrirPanel: AbrirPanel }) {
   const tienda = useTienda();
   const [abierta, setAbierta] = useState<Seccion>();
   const [juego, setJuego] = useState<Juego>();
   const [jugador, setJugador] = useState<Jugador | "nuevo">();
-  const titulo = juego
-    ? juego.nombre || "Juego nuevo"
-    : jugador
-      ? jugador === "nuevo"
-        ? "Nuevo jugador"
-        : jugador.nombre
-      : (abierta?.nombre ?? "Menú");
+  // Noches y partidas abiertas una sobre otra, para que Volver las recorra.
+  const [ruta, setRuta] = useState<{ tipo: "noche" | "partida"; id: string }[]>([]);
+  const [filtro, setFiltro] = useState(FILTRO_INICIAL);
+  const visto = ruta.at(-1);
+  const noche = visto?.tipo === "noche" ? tienda.noches.find((n) => n.id === visto.id) : undefined;
+  const encontrada = visto?.tipo === "partida" ? tienda.buscar(visto.id) : undefined;
+  // Al continuarla pasa a la mesa justo antes de cerrarse el menú.
+  const partida = encontrada?.estado === "activa" ? undefined : encontrada;
+  const atras = () => setRuta(ruta.slice(0, -1));
+  const verPartida = (id: string) => setRuta([...ruta, { tipo: "partida", id }]);
+  const nombreJugador = jugador === "nuevo" ? "Nuevo jugador" : jugador?.nombre;
+  // El nombre de la noche se edita debajo: si cambiara el título, el campo perdería el foco.
+  const titulo =
+    (noche && `Noche del ${fecha(noche.inicio)}`) ??
+    partida?.juegoNombre ??
+    (juego && (juego.nombre || "Juego nuevo")) ??
+    nombreJugador ??
+    abierta?.nombre ??
+    "Menú";
   const volver = () => {
-    if (juego) setJuego(undefined);
+    if (ruta.length) atras();
+    else if (juego) setJuego(undefined);
     else if (jugador) setJugador(undefined);
     else setAbierta(abierta === ELIMINAR ? SECCIONES.find((s) => s.id === "ajustes") : undefined);
   };
@@ -165,6 +182,20 @@ export function Menu({ alCerrar }: { alCerrar: () => void }) {
           ))}
           <EnlaceWeb />
         </ul>
+      )}
+      {noche && <Noche noche={noche} alCerrar={alCerrar} abrirPanel={abrirPanel} verPartida={verPartida} />}
+      {partida && <FichaPartida partida={partida} alCerrar={alCerrar} alVolver={atras} />}
+      {!visto && abierta?.id === "noche" && (
+        <Noche alCerrar={alCerrar} abrirPanel={abrirPanel} verPartida={verPartida} />
+      )}
+      {!visto && abierta?.id === "guardadas" && <Guardadas verPartida={verPartida} abrirPanel={abrirPanel} />}
+      {!visto && abierta?.id === "estadisticas" && (
+        <Estadisticas
+          filtro={filtro}
+          alFiltrar={setFiltro}
+          verPartida={verPartida}
+          verNoche={(id) => setRuta([{ tipo: "noche", id }])}
+        />
       )}
       {abierta?.id === "juegos" && <Juegos editando={juego} editar={setJuego} />}
       {abierta?.id === "jugadores" &&

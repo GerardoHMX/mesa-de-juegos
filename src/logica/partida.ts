@@ -1,7 +1,7 @@
 // Reglas de una partida. Todas las funciones devuelven un estado nuevo y
 // nunca cambian el que reciben: así deshacer consiste en recuperar el anterior.
 
-import type { ConfigJuego, Id, Juego, Jugador, Participante, Partida, Resultado } from "../datos/tipos";
+import type { Competidor, ConfigJuego, Id, Juego, Jugador, Participante, Partida, Resultado } from "../datos/tipos";
 import { barajar, enteroAlAzar, nuevoId } from "./azar";
 import { tiempoInicial } from "./tiempo";
 
@@ -14,8 +14,37 @@ export function crearPartida(
   inicio: Inicio = config.inicio,
   ahora = Date.now(),
 ): Partida {
-  const ids = jugadores.map((j) => j.id);
-  const orden = inicio === "barajar" ? barajar(ids) : ids;
+  return crearCon(juego, config, jugadores.map(individual), inicio, ahora);
+}
+
+/** Un participante individual usa el id de su jugador. */
+export const individual = ({ id, nombre }: Pick<Jugador, "id" | "nombre">): Competidor => ({
+  id,
+  nombre,
+  jugadores: [id],
+});
+
+export const esEquipo = (x: Competidor) => x.jugadores[0] !== x.id;
+
+/** Orden de turno. Los equipos del mismo tamaño se alternan. */
+export function ordenDe(equipos: readonly Pick<Competidor, "jugadores">[]): Id[] {
+  const n = equipos[0]?.jugadores.length ?? 0;
+  if (equipos.some((e) => e.jugadores.length !== n)) return equipos.flatMap((e) => e.jugadores);
+  return Array.from({ length: n }, (_, i) => equipos.map((e) => e.jugadores[i]!)).flat();
+}
+
+const ordenAlAzar = (equipos: readonly Pick<Competidor, "jugadores">[]) =>
+  ordenDe(barajar(equipos).map((e) => ({ jugadores: barajar(e.jugadores) })));
+
+/** Como `crearPartida`, con equipos o jugadores sueltos. */
+export function crearCon(
+  juego: Pick<Juego, "id" | "nombre">,
+  config: ConfigJuego,
+  competidores: readonly Competidor[],
+  inicio: Inicio = config.inicio,
+  ahora = Date.now(),
+): Partida {
+  const orden = inicio === "barajar" ? ordenAlAzar(competidores) : ordenDe(competidores);
   const primero = inicio === "sortear" ? orden[enteroAlAzar(orden.length)]! : orden[0]!;
   return {
     id: nuevoId(),
@@ -24,7 +53,7 @@ export function crearPartida(
     config: structuredClone(config),
     papel: "normal",
     estado: "activa",
-    participantes: jugadores.map(crearParticipante),
+    participantes: competidores.map(crearParticipante),
     anotaciones: [],
     turno: {
       orden,
@@ -32,7 +61,7 @@ export function crearPartida(
       sentido: config.sentidoInicial,
       repeticiones: 0,
     },
-    tiempo: tiempoInicial(config.tiempo, ids),
+    tiempo: tiempoInicial(config.tiempo, orden),
     ordenEliminacion: [],
     ordenLlegada: [],
     fotos: [],
@@ -42,11 +71,11 @@ export function crearPartida(
   };
 }
 
-/** Un participante individual usa el id de su jugador. */
-const crearParticipante = ({ id, nombre }: Pick<Jugador, "id" | "nombre">): Participante => ({
+const crearParticipante = ({ id, nombre, color, jugadores }: Competidor): Participante => ({
   id,
   nombre,
-  jugadores: [id],
+  ...(color && { color }),
+  jugadores: [...jugadores],
   jugadoresRetirados: [],
   estado: "activo",
 });
@@ -222,7 +251,7 @@ export function reordenar(p: Partida, orden: Id[]): Partida {
   return { ...p, turno: { ...p.turno, orden } };
 }
 
-export const barajarOrden = (p: Partida): Partida => reordenar(p, barajar(p.turno.orden));
+export const barajarOrden = (p: Partida): Partida => reordenar(p, ordenAlAzar(p.participantes));
 
 export function sortearTurno(p: Partida): Partida {
   const posibles = p.turno.orden.filter((id) => puedeJugar(p, id));
@@ -247,11 +276,37 @@ export function cambiarEstado(p: Partida, id: Id, estado: Participante["estado"]
   return actual !== null && puedeJugar(nueva, actual) ? nueva : conTurno(nueva, siguienteDe(nueva));
 }
 
-export function agregarJugador(p: Partida, jugador: Pick<Jugador, "id" | "nombre">): Partida {
+/** Retira a una persona de su equipo. El último en irse retira al equipo. */
+export function retirarJugador(p: Partida, jugadorId: Id): Partida {
+  const x = participanteDe(p, jugadorId);
+  if (!x || x.jugadoresRetirados.includes(jugadorId)) return p;
+  const quedan = x.jugadores.length - x.jugadoresRetirados.length - 1;
+  if (quedan === 0) return cambiarEstado(p, x.id, "retirado");
+  return conRetirados(p, x, [...x.jugadoresRetirados, jugadorId]);
+}
+
+export function volverJugador(p: Partida, jugadorId: Id): Partida {
+  const x = participanteDe(p, jugadorId);
+  if (!x) return p;
+  if (!x.jugadoresRetirados.includes(jugadorId)) return cambiarEstado(p, x.id, "activo");
+  return conRetirados(p, x, x.jugadoresRetirados.filter((id) => id !== jugadorId));
+}
+
+function conRetirados(p: Partida, x: Participante, jugadoresRetirados: Id[]): Partida {
+  const nueva = { ...p, participantes: p.participantes.map((y) => (y === x ? { ...y, jugadoresRetirados } : y)) };
+  const { actual } = p.turno;
+  if (!p.config.usaTurnos || (actual !== null && puedeJugar(nueva, actual))) return nueva;
+  return conTurno(nueva, siguienteDe(nueva));
+}
+
+/** Añade a alguien por su cuenta o a un equipo que ya juega. */
+export function agregarJugador(p: Partida, jugador: Pick<Jugador, "id" | "nombre">, equipo?: Id): Partida {
   if (participanteDe(p, jugador.id)) return p;
   const nueva: Partida = {
     ...p,
-    participantes: [...p.participantes, crearParticipante(jugador)],
+    participantes: equipo
+      ? p.participantes.map((x) => (x.id === equipo ? { ...x, jugadores: [...x.jugadores, jugador.id] } : x))
+      : [...p.participantes, crearParticipante(individual(jugador))],
     turno: { ...p.turno, orden: [...p.turno.orden, jugador.id] },
   };
   return p.config.usaTurnos && p.turno.actual === null ? conTurno(nueva, jugador.id) : nueva;
@@ -263,14 +318,22 @@ export const terminar = (p: Partida, ganador?: Id | "empate", ahora = Date.now()
   ...p,
   estado: "terminada",
   resultado: calcularResultado(p, ganador),
-  terminadaEn: ahora,
+  // Al corregir una partida antigua, conserva su fecha.
+  terminadaEn: p.terminadaEn ?? ahora,
 });
 
+export const reabrir = ({ resultado: _, ...p }: Partida): Partida => ({ ...p, estado: "activa" });
+
 export function revancha(p: Partida, ahora = Date.now()): Partida {
-  const quedan = p.turno.orden
-    .map((id) => participanteDe(p, id)!)
-    .filter((x) => x.estado !== "retirado")
-    .map(({ id, nombre }) => ({ id, nombre }));
+  const siguen = p.turno.orden.filter((id) => {
+    const x = participanteDe(p, id)!;
+    return x.estado !== "retirado" && !x.jugadoresRetirados.includes(id);
+  });
+  // Cada equipo conserva el orden en que se turnaban.
+  const quedan = [...new Set(siguen.map((id) => participanteDe(p, id)!))].map((x) => ({
+    ...x,
+    jugadores: siguen.filter((id) => x.jugadores.includes(id)),
+  }));
   const juego = { id: p.juegoId, nombre: p.juegoNombre };
-  return crearPartida(juego, p.config, quedan, p.config.inicio, ahora);
+  return crearCon(juego, p.config, quedan, p.config.inicio, ahora);
 }

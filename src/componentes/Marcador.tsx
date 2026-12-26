@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { Id, Participante, Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
-import { anotar, cambiarEstado, faltaGanador, puestos, totales } from "../logica/partida";
-import { AvatarDe } from "./Avatar";
+import { anotar, cambiarEstado, esEquipo, faltaGanador, participanteDe, puestos, totales } from "../logica/partida";
+import { AvatarParticipante } from "./Avatar";
 import { Segmento } from "./Controles";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
@@ -97,12 +97,21 @@ function Fila({ p, x, puesto, detalle, abierta, alAbrir, abrirPanel }: {
     <li class={`fila ${enTurno ? "en-turno" : ""} ${juega || x.estado === "llegado" ? "" : "fuera"}`}>
       <div class="fila-datos">
         <span class="con-corona">
-          <AvatarDe id={x.jugadores[0]!} nombre={x.nombre} />
+          <AvatarParticipante x={x} />
           {lider && <Icono nombre="corona" />}
         </span>
         <div class="quien">
           <strong>{x.nombre}</strong>
-          <small>{[enTurno && "Su turno", detalle].filter(Boolean).join(" · ")}</small>
+          <small>
+            {[
+              enTurno && (esEquipo(x) ? `Turno de ${tienda.nombreEn(p, p.turno.actual)}` : "Su turno"),
+              detalle,
+              // Sin nombre propio, el equipo ya se llama como sus integrantes.
+              esEquipo(x) && !enTurno && tienda.integrantes(x) !== x.nombre && tienda.integrantes(x),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </small>
         </div>
         {tipo === "puntos" && <output class="total">{numero(total)}</output>}
         {tipo === "puntos" && x.estado !== "retirado" && (
@@ -181,12 +190,12 @@ export function Marcador({ partida: p, abrirPanel }: { partida: Partida; abrirPa
   const tienda = useTienda();
   const [abierta, setAbierta] = useState<Id | null>(null);
   const lista = puestos(p);
-  const enOrden = p.config.tipo === "puntos" ? lista.flat() : p.turno.orden;
+  const enOrden = p.config.tipo === "puntos" ? lista.flat() : [...new Set(p.turno.orden.map((id) => participanteDe(p, id)!.id))];
   // Con los puntos de alguien abiertos, las filas no se mueven: evita anotar a otra persona.
   const congelado = useRef(enOrden);
   if (abierta === null || congelado.current.length !== enOrden.length) congelado.current = enOrden;
 
-  if (p.estado === "terminada") return <Resultado partida={p} />;
+  if (p.estado === "terminada") return <Resultado partida={p} abrirPanel={abrirPanel} />;
 
   const { vistaMarcador } = tienda.ajustes;
   const compacta =

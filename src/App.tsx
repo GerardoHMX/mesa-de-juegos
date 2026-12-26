@@ -3,23 +3,28 @@ import { registerSW } from "virtual:pwa-register";
 import { Azar } from "./componentes/Azar";
 import { BarraPartida } from "./componentes/BarraPartida";
 import { Fondo } from "./componentes/Dibujos";
+import { PanelGuardar } from "./componentes/Guardadas";
 import { GuiaInstalacion } from "./componentes/GuiaInstalacion";
 import { Hoja } from "./componentes/Hoja";
 import { Icono } from "./componentes/Iconos";
+import { Inicio } from "./componentes/Inicio";
 import { Marcador } from "./componentes/Marcador";
 import { Menu } from "./componentes/Menu";
+import { Noche } from "./componentes/Noche";
 import { NuevaPartida } from "./componentes/NuevaPartida";
 import { PanelHistorial } from "./componentes/PanelHistorial";
 import { PanelMesa } from "./componentes/PanelMesa";
 import { PanelTerminar } from "./componentes/PanelTerminar";
-import { Pantallas, SinPartida } from "./componentes/Pantallas";
+import { Pantallas } from "./componentes/Pantallas";
 import { RelojDoble } from "./componentes/RelojDoble";
+import { PanelSerie } from "./componentes/Series";
 import { Sonidos } from "./componentes/Sonidos";
 import { PanelTiempo, Vigilante } from "./componentes/Tiempo";
 import type { Panel } from "./componentes/paneles";
 import type { MotivoFallo } from "./datos/almacen";
 import type { Pantalla } from "./datos/tipos";
 import { useTienda } from "./estado";
+import { nombrePapel } from "./logica/series";
 import { estaInstalada } from "./plataforma/instalacion";
 
 export const TEXTO_FALLO: Record<MotivoFallo, string> = {
@@ -65,6 +70,14 @@ export function App() {
     tienda.cambiarAjustes({ guiaInstalacionVista: true });
   }, [tienda]);
   const panel = typeof ventana === "object" ? ventana : null;
+  const subtitulo =
+    partida &&
+    [
+      nombrePapel(partida, tienda.serie(partida.serieId), tienda.terminadas),
+      partida.config.tipo === "puntos" && partida.config.meta && `Meta de ${partida.config.meta}`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
 
   return (
     <>
@@ -73,7 +86,7 @@ export function App() {
         <header class="cabecera">
           <h1>
             {partida?.juegoNombre ?? "Mesa de Juegos"}
-            {partida?.config.tipo === "puntos" && partida.config.meta && <small>Meta de {partida.config.meta}</small>}
+            {subtitulo && <small>{subtitulo}</small>}
           </h1>
           <button type="button" class="redondo panel" aria-label="Menú" onClick={() => setVentana("menu")}>
             <Icono nombre="menu" />
@@ -86,7 +99,7 @@ export function App() {
             marcador: partida ? (
               <Marcador key={partida.id} partida={partida} abrirPanel={setVentana} />
             ) : (
-              <SinPartida />
+              <Inicio abrirPanel={setVentana} />
             ),
             azar: <Azar activo={ajustes.ultimaPantalla === "azar" && ventana === null} />,
             sonidos: <Sonidos />,
@@ -118,10 +131,17 @@ export function App() {
           )}
         </footer>
       </div>
-      {ventana === "menu" && <Menu alCerrar={cerrar} />}
+      {ventana === "menu" && <Menu alCerrar={cerrar} abrirPanel={setVentana} />}
       {panel?.tipo === "nueva" && (
-        <NuevaPartida alCerrar={cerrar} {...(panel.previos && { previos: panel.previos })} />
+        <NuevaPartida alCerrar={cerrar} {...(panel.previos && { previos: panel.previos })} {...(panel.papel && { papel: panel.papel })} />
       )}
+      {panel?.tipo === "noche" && (
+        <Hoja titulo="Noche" alCerrar={cerrar}>
+          <Noche alCerrar={cerrar} abrirPanel={setVentana} />
+        </Hoja>
+      )}
+      {panel?.tipo === "serie" && <PanelSerie id={panel.id} alCerrar={cerrar} abrirPanel={setVentana} />}
+      {partida && panel?.tipo === "guardar" && <PanelGuardar partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "mesa" && <PanelMesa partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "historial" && <PanelHistorial partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "tiempo" && (
@@ -132,7 +152,7 @@ export function App() {
       )}
       <Vigilante />
       {partida && panel?.tipo === "terminar" && (
-        <PanelTerminar partida={partida} alCerrar={cerrar} {...(panel.ganador && { ganador: panel.ganador })} />
+        <PanelTerminar partida={partida} alCerrar={cerrar} abrirPanel={setVentana} {...(panel.ganador && { ganador: panel.ganador })} />
       )}
       <div class={`mensaje ${mensaje ? "visible" : ""}`} role="status">
         {mensaje}

@@ -101,6 +101,48 @@ function golpe(salida: Float32Array, azar: Azar, en: number, volumen: number, ce
   mezclar(salida, en, cae * 7, (t) => f(azar() * 2 - 1) * Math.exp(-t / cae) * volumen);
 }
 
+/** Una palmada: el choque de las manos y el hueco que resuena entre ellas. */
+function palmada(salida: Float32Array, azar: Azar, en: number, volumen: number, centro: number) {
+  const hueco = banda(centro, 1.3);
+  const piel = banda(centro * 2.3, 0.8);
+  const cae = 0.011 + azar() * 0.009;
+  // Los dedos no llegan todos a la vez.
+  const segundo = 0.003 + azar() * 0.005;
+  mezclar(salida, en, 0.11, (t) => {
+    const ruido = azar() * 2 - 1;
+    const sube = Math.min(1, t / 0.0012);
+    const golpes = Math.exp(-t / cae) + (t > segundo ? 0.6 * Math.exp((segundo - t) / cae) : 0);
+    return (hueco(ruido) + piel(ruido) * 0.35 * Math.exp(-t / 0.004)) * sube * golpes * volumen;
+  });
+}
+
+/** Eco de una sala pequeña, con agudos que se apagan antes. */
+function conSala(seco: Float32Array, cantidad: number): Float32Array {
+  const eco = new Float32Array(seco.length);
+  for (const [ms, vuelta] of [[29.7, 0.77], [37.1, 0.74], [41.1, 0.72], [43.7, 0.7]] as const) {
+    const n = Math.round((ms / 1000) * FRECUENCIA);
+    const cola = new Float32Array(n);
+    let suave = 0;
+    for (let i = 0; i < seco.length; i++) {
+      const sale = cola[i % n]!;
+      suave += (sale - suave) * 0.45;
+      cola[i % n] = seco[i]! + suave * vuelta;
+      eco[i]! += sale / 4;
+    }
+  }
+  for (const ms of [5, 1.7]) {
+    const n = Math.round((ms / 1000) * FRECUENCIA);
+    const cola = new Float32Array(n);
+    for (let i = 0; i < eco.length; i++) {
+      const sale = cola[i % n]!;
+      const entra = eco[i]! + sale * 0.6;
+      cola[i % n] = entra;
+      eco[i] = sale - entra * 0.6;
+    }
+  }
+  return seco.map((v, i) => v * (1 - cantidad * 0.4) + eco[i]! * cantidad);
+}
+
 const VOCAL = {
   a: [750, 1250, 2600],
   o: [480, 860, 2500],
@@ -109,16 +151,17 @@ const VOCAL = {
 
 const RECETAS: Record<ClaveSonido, (azar: Azar) => Float32Array> = {
   aplausos(azar) {
-    const s = lienzo(3.4);
-    for (let persona = 0; persona < 26; persona++) {
-      const ritmo = 0.17 + azar() * 0.1;
-      const centro = 900 + azar() * 1500;
-      const cerca = 0.3 + azar() * 0.7;
-      const fin = 2.2 + azar();
-      for (let t = azar() * 0.4; t < fin; t += ritmo * (0.88 + azar() * 0.24))
-        golpe(s, azar, t, cerca * Math.min(1, (fin - t) * 1.6), centro, 0.006 + azar() * 0.004, 1.6);
+    const s = lienzo(4.2);
+    for (let persona = 0; persona < 48; persona++) {
+      const ritmo = 0.19 + azar() * 0.13;
+      const centro = 750 + azar() * 1150;
+      const cerca = 0.12 + azar() ** 2.5 * 0.88;
+      const entra = azar() * 0.7;
+      const fin = 2.4 + azar() * 1.1;
+      for (let t = entra; t < fin; t += ritmo * (0.9 + azar() * 0.2))
+        palmada(s, azar, t, cerca * Math.min(1, 0.4 + (t - entra) * 2, (fin - t) * 1.3), centro);
     }
-    return s;
+    return conSala(s, 0.5);
   },
   victoria() {
     const s = lienzo(2.3);
@@ -260,7 +303,8 @@ export function sintetizar(clave: ClaveSonido): Float32Array<ArrayBuffer> {
   let suma = 0;
   let n = 0;
   for (const v of s) if (Math.abs(v) > pico * 0.05) [suma, n] = [suma + v * v, n + 1];
-  const ganancia = 0.24 / Math.sqrt(suma / n);
+  // Con golpes cortos, igualar solo el volumen medio los saturaba y sonaban sucios.
+  const ganancia = Math.min(0.24 / Math.sqrt(suma / n), 1.15 / pico);
   const final = 0.03 * FRECUENCIA;
   return Float32Array.from(s, (v, i) => Math.tanh(v * ganancia) * Math.min(1, (s.length - 1 - i) / final));
 }
