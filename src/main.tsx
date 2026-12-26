@@ -7,10 +7,12 @@ import { ContextoTienda, Tienda } from "./estado";
 import "./estilos.css";
 import { pedirPersistencia } from "./plataforma/almacenamiento";
 import { prepararAudio } from "./plataforma/audio";
+import { aplicarTema, prepararTema } from "./plataforma/tema";
 import { prepararInstalacion } from "./plataforma/instalacion";
 
 prepararInstalacion();
 prepararAudio();
+prepararTema();
 
 async function arrancar() {
   let almacen: Almacen | null = null;
@@ -30,6 +32,7 @@ async function arrancar() {
     // Sin almacén la app sigue abierta, con un aviso visible.
     fallo = error instanceof ErrorAlmacen ? error.motivo : "no_disponible";
   }
+  aplicarTema(ajustes.tema);
   const tienda = new Tienda(almacen, ajustes, fallo);
   try {
     await tienda.cargar();

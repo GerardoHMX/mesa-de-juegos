@@ -1,11 +1,13 @@
 import { type IDBPDatabase, openDB } from "idb";
-import { type Almacen, type Colecciones, ErrorAlmacen, type NombreColeccion } from "./almacen";
+import { type Almacen, type Colecciones, ErrorAlmacen, type NombreColeccion, type Volcado } from "./almacen";
 import { MIGRACIONES, type Migracion } from "./migraciones";
 import type { Ajustes, EstadoAzar, Jugador } from "./tipos";
 
 export const NOMBRE_BD = "mesa-de-juegos";
 const CLAVE_AJUSTES = "ajustes";
 const CLAVE_AZAR = "azar";
+
+const COLECCIONES: NombreColeccion[] = ["jugadores", "juegos", "noches", "series", "partidas", "fotos", "deshacer"];
 
 interface Opciones {
   nombre?: string;
@@ -116,6 +118,44 @@ export async function abrirAlmacen(opciones: Opciones = {}): Promise<Almacen> {
       intentar(async () => void (await bd.put("ajustes", ajustes, CLAVE_AJUSTES))),
     leerAzar: () => intentar(async () => (await bd.get("ajustes", CLAVE_AZAR)) as EstadoAzar | undefined),
     guardarAzar: (azar) => intentar(async () => void (await bd.put("ajustes", azar, CLAVE_AZAR))),
+    leerTodo: () =>
+      intentar(async () => {
+        // Una sola lectura, para que los datos casen entre sí.
+        const tx = bd.transaction([...COLECCIONES, "ajustes"]);
+        const [listas, ajustes, azar] = await Promise.all([
+          Promise.all(COLECCIONES.map(async (c) => [c, await tx.objectStore(c).getAll()] as const)),
+          tx.objectStore("ajustes").get(CLAVE_AJUSTES) as Promise<Partial<Ajustes> | undefined>,
+          tx.objectStore("ajustes").get(CLAVE_AZAR) as Promise<EstadoAzar | undefined>,
+        ]);
+        return { ...Object.fromEntries(listas), ajustes: ajustes ?? {}, ...(azar && { azar }) } as Volcado;
+      }),
+    sustituirTodo: (datos) =>
+      intentar(async () => {
+        const tx = bd.transaction([...COLECCIONES, "ajustes"], "readwrite");
+        // Cualquier fallo anula la operación entera, y ese es el error que se comunica.
+        const pedir = (r: Promise<unknown>) => void r.catch(() => {});
+        try {
+          for (const c of COLECCIONES) {
+            const tienda = tx.objectStore(c);
+            pedir(tienda.clear());
+            for (const d of datos[c]) pedir(tienda.put(d));
+          }
+          const otros = tx.objectStore("ajustes");
+          pedir(otros.clear());
+          pedir(otros.put(datos.ajustes, CLAVE_AJUSTES));
+          if (datos.azar) pedir(otros.put(datos.azar, CLAVE_AZAR));
+          await tx.done;
+        } catch (error) {
+          // Un dato que no se puede guardar no debe dejar la mitad escrita.
+          tx.done.catch(() => {});
+          try {
+            tx.abort();
+          } catch {
+            // Ya se había anulado sola.
+          }
+          throw error;
+        }
+      }),
     borrarTodo: () =>
       intentar(async () => {
         const nombres = [...bd.objectStoreNames];

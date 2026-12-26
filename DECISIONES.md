@@ -28,7 +28,7 @@ Completan o corrigen la especificación 1.0.
 
 ## Fase 3
 
-- **Sonidos:** los 12 y la alarma se generan con código propio. No hay grabaciones, licencias de terceros ni descargas. Cada uno se puede sustituir por separado.
+- **Sonidos:** se generan con código propio, salvo los aplausos desde la versión 0.6.0. Van dentro de la app, sin descargas. Cada uno se puede sustituir por separado.
 - **Agitar:** exige tres sacudidas en sentidos opuestos. Tras lanzar, espera 1,5 segundos y a que el móvil se calme. Los umbrales están por ajustar con móviles reales.
 - **Permiso de movimiento en iPhone:** se pide al activar la opción. Si se cierra la app, se vuelve a pedir en el primer lanzamiento con el botón.
 - **Cronómetro:** se configura en cada juego, al crear la partida o durante ella. Cambiarlo a mitad de partida lo pone de nuevo y no se deshace.
@@ -51,10 +51,23 @@ Completan o corrigen la especificación 1.0.
 - **Fotos del tablero:** se reducen a 1600 píxeles por lado. Deshacer no toca las fotos ni la nota.
 - **Corregir una partida terminada:** se reabre en el marcador y conserva su fecha y su noche.
 - **Borrar una partida de una serie:** borra la serie completa.
-- **Aplausos:** se rehicieron con palmadas más suaves y eco de sala.
+
+## Fase 5
+
+- **Jornada:** es el nuevo nombre de la noche, porque se juega a cualquier hora. En el código y en los datos guardados sigue llamándose `noche`.
+- **Aplausos:** son una grabación real de dominio público (CC0). Los calculados no sonaban naturales.
+- **Sonidos nuevos:** Trivia, Jeopardy y Burla. Jeopardy es una melodía propia para pensar; la del programa tiene derechos de autor.
+- **Sonido de los botones:** se puede quitar en Ajustes sin silenciar lo demás. Los dados, el Cubilete, la moneda y el duelo tienen el suyo.
+- **Bordes:** los radios son la mitad que antes. Siguen redondos los avatares, los colores, la moneda y los interruptores.
+- **Tema:** claro, oscuro o el del sistema.
+- **Pantalla encendida:** siempre con el cronómetro en marcha. Durante toda la partida es opcional y viene desactivada, por la batería.
+- **Archivo de copia:** termina en `.mesa` y lleva las fotos tal cual, con huellas SHA-256. Se comprueba entero antes de tocar los datos, y se guarda todo o nada. No está cifrado.
+- **Combinar:** lo de este dispositivo manda y entra lo que falta. Una misma partida se queda en su versión más reciente. Los jugadores con el mismo nombre se unen. Una partida activa de la copia entra como guardada, y su jornada abierta, cerrada si aquí ya hay otra.
+- **Reemplazar:** trae también los ajustes, pero no la fecha de la última copia, que es de cada dispositivo.
+- **Recordatorio de copia:** a los 30 días si hubo partidas nuevas, cuando no hay ninguna en la mesa. "Luego" lo aplaza 7 días.
 
 ## Propuestas pendientes de confirmar
 
-- Una partida guardada cuenta para la noche en que termina.
+- Una partida guardada cuenta para la jornada en que termina.
 - Compartir la victoria de una serie suma 1 a cada ganador.
 - El número de participantes de cada juego cuenta jugadores, no equipos.

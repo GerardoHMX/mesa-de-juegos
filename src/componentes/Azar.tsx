@@ -4,6 +4,8 @@ import type { EstadoAzar, ManoDuelo, ModoAzar } from "../datos/tipos";
 import { type Tienda, useTienda } from "../estado";
 import * as M from "../logica/mesa";
 import { pasarTurno, siguienteDe } from "../logica/partida";
+import type { ClaveEfecto } from "../logica/sonidos";
+import { efecto } from "../plataforma/audio";
 import { pedirMovimiento, permisoMovimiento, useAgitar } from "../plataforma/movimiento";
 import { CamposMoneda, InterruptorAgitar } from "./AjustesMesa";
 import { Segmento } from "./Controles";
@@ -24,7 +26,12 @@ const sinAnimar = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * Lanza y tapa el resultado mientras dura la animación. El resultado ya está
  * decidido y guardado cuando empieza.
  */
-function useLanzar(tienda: Tienda, activo: boolean, lanzar: (e: EstadoAzar, quien?: string) => EstadoAzar) {
+function useLanzar(
+  tienda: Tienda,
+  activo: boolean,
+  sonido: ClaveEfecto,
+  lanzar: (e: EstadoAzar, quien?: string) => EstadoAzar,
+) {
   const [girando, setGirando] = useState(false);
   const reloj = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(reloj.current), []);
@@ -33,6 +40,7 @@ function useLanzar(tienda: Tienda, activo: boolean, lanzar: (e: EstadoAzar, quie
     const antes = tienda.azar;
     tienda.cambiarAzar((e) => lanzar(e, tienda.quienTira));
     if (tienda.azar === antes) return;
+    efecto(sonido);
     if (tienda.ajustes.vibracion) navigator.vibrate?.(30);
     if (sinAnimar()) return;
     setGirando(true);
@@ -58,7 +66,7 @@ const PUNTOS: Record<number, [number, number][]> = {
 
 const Dado = ({ valor, i }: { valor: number | null; i: number }) => (
   <svg class={`dado ${i === 1 ? "rojo" : ""}`} viewBox="0 0 90 90" aria-hidden="true" style={{ "--i": i }}>
-    <rect width="90" height="90" rx="22" />
+    <rect width="90" height="90" rx="11" />
     {valor && PUNTOS[valor]!.map(([x, y]) => <circle key={`${x}${y}`} cx={22 + 23 * x} cy={22 + 23 * y} r="8.500" />)}
   </svg>
 );
@@ -103,7 +111,7 @@ function Tablero({ girando, texto, detalle, children }: {
 function Dados({ activo }: { activo: boolean }) {
   const tienda = useTienda();
   const { azar } = tienda;
-  const [girando, lanzar] = useLanzar(tienda, activo, M.lanzarDados);
+  const [girando, lanzar] = useLanzar(tienda, activo, "dados", M.lanzarDados);
   const dados = azar.tiradas[0]?.dados;
   const mostrados = dados?.length === azar.cantidad ? dados : null;
   const suma = (d: number[]) => d.reduce((a, b) => a + b, 0);
@@ -146,7 +154,7 @@ function BotonLanzar(p: { girando: boolean; alLanzar: () => void; texto: string;
   return (
     <>
       {/* No se desactiva al girar, para no perder el foco; `tirar` ya lo ignora. */}
-      <button type="button" class="principal" aria-disabled={p.girando} disabled={p.desactivado} onClick={p.alLanzar}>
+      <button type="button" class="principal" data-sonido-propio aria-disabled={p.girando} disabled={p.desactivado} onClick={p.alLanzar}>
         {p.texto}
         {quienTira && <span class="oculto">. Turno de {quienTira}</span>}
       </button>
@@ -161,7 +169,7 @@ function Cubilete({ activo }: { activo: boolean }) {
   const { cubilete: c } = azar;
   const config = partida?.config.azar;
   const max = config?.modo === "cubilete" ? config.maxTiradas : M.MAX_TIRADAS_CUBILETE;
-  const [girando, lanzar] = useLanzar(tienda, activo, (e, quien) => M.lanzarCubilete(e, max, quien));
+  const [girando, lanzar] = useLanzar(tienda, activo, "cubilete", (e, quien) => M.lanzarCubilete(e, max, quien));
   const puede = M.puedeTirarCubilete(azar, max);
   const quedan = max - c.tiradas;
   const conTurnos = partida?.estado === "activa" && partida.config.usaTurnos && siguienteDe(partida) !== null;
@@ -228,7 +236,7 @@ function Moneda({ activo }: { activo: boolean }) {
   const tienda = useTienda();
   const [editando, setEditando] = useState(false);
   const { monedas } = tienda.azar;
-  const [girando, lanzar] = useLanzar(tienda, activo, M.lanzarMoneda);
+  const [girando, lanzar] = useLanzar(tienda, activo, "moneda", M.lanzarMoneda);
   const texto = (lado: 0 | 1) => tienda.ajustes.moneda[lado].trim() || (lado ? "Cruz" : "Cara");
   const lado = monedas[0]?.lado;
   return (
@@ -278,12 +286,17 @@ function Duelo() {
   const acabado = vistos >= total;
   useEffect(() => {
     if (acabado) return;
-    const id = setTimeout(() => setVistos((v) => v + 1), 900);
+    efecto("duelo");
+    const id = setTimeout(() => {
+      efecto(vistos + 1 >= total ? "gana" : "empate");
+      setVistos(vistos + 1);
+    }, 900);
     return () => clearTimeout(id);
   }, [vistos, acabado]);
 
   const jugar = () => {
     tienda.cambiarAzar((e) => M.jugarDuelo(e, [a.nombre, b.nombre]));
+    if (sinAnimar()) efecto("gana");
     setVistos(sinAnimar() ? Infinity : 0);
   };
   const intento = duelo?.intentos[Math.min(vistos, total) - 1];
@@ -331,7 +344,7 @@ function Duelo() {
           </span>
         )}
       </p>
-      <button type="button" class="principal" disabled={!acabado} onClick={jugar}>
+      <button type="button" class="principal" data-sonido-propio disabled={!acabado} onClick={jugar}>
         Jugar
       </button>
     </div>

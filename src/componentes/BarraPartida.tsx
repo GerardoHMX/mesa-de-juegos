@@ -145,7 +145,7 @@ function BarraFin({ partida: p, abrirPanel }: { partida: Partida; abrirPanel: Ab
           </button>
         )}
         <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "noche" })}>
-          Noche
+          Jornada
         </button>
         <button type="button" class="secundario" onClick={() => tienda.cerrarPartida()}>
           Cerrar

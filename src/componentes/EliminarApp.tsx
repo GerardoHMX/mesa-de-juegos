@@ -32,7 +32,7 @@ export function EliminarApp({ alBorrarDatos }: { alBorrarDatos: () => Promise<vo
       {estado === "borrado" ? (
         <p role="status">Listo. Ya no queda ningún dato tuyo en la app.</p>
       ) : (
-        <p>Se borrarán los jugadores, las partidas, las fotos y los ajustes de este dispositivo.</p>
+        <p>Se borrarán los jugadores, las partidas, las fotos y los ajustes de este dispositivo. Si quieres conservarlos, haz antes una copia de seguridad.</p>
       )}
       {estado === "fallo" && <p role="alert">No se pudieron borrar los datos. Inténtalo otra vez.</p>}
       {(estado === "inicio" || estado === "fallo") && (

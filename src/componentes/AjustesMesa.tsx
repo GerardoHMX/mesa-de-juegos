@@ -1,6 +1,7 @@
 import type { Sensibilidad } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { hayMovimiento, pedirMovimiento, usePermisoMovimiento } from "../plataforma/movimiento";
+import { puedeEncenderse } from "../plataforma/pantalla";
 import { Interruptor, Segmento } from "./Controles";
 
 export function InterruptorAgitar() {
@@ -69,6 +70,13 @@ export function AjustesMesa() {
   const puedeVibrar = "vibrate" in navigator && matchMedia("(pointer: coarse)").matches;
   return (
     <>
+      {puedeEncenderse() && (
+        <Interruptor
+          texto="Pantalla encendida en la partida"
+          valor={ajustes.pantallaEncendida}
+          alCambiar={(pantallaEncendida) => tienda.cambiarAjustes({ pantallaEncendida })}
+        />
+      )}
       <InterruptorAgitar />
       {hayMovimiento() && ajustes.agitar && (
         <Segmento<Sensibilidad>
@@ -83,6 +91,13 @@ export function AjustesMesa() {
         />
       )}
       <Interruptor texto="Sonido" valor={ajustes.sonido} alCambiar={(sonido) => tienda.cambiarAjustes({ sonido })} />
+      {ajustes.sonido && (
+        <Interruptor
+          texto="Sonido al tocar botones"
+          valor={ajustes.sonidoBotones}
+          alCambiar={(sonidoBotones) => tienda.cambiarAjustes({ sonidoBotones })}
+        />
+      )}
       {puedeVibrar && (
         <Interruptor
           texto="Vibración"

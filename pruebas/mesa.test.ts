@@ -4,7 +4,7 @@ import { crearDetector } from "../src/logica/agitacion";
 import { CONFIG_NUEVA } from "../src/logica/juegos";
 import * as M from "../src/logica/mesa";
 import * as L from "../src/logica/partida";
-import { FRECUENCIA, SONIDOS, sintetizar } from "../src/logica/sonidos";
+import { type ClaveCalculada, FRECUENCIA, SONIDOS, sintetizar } from "../src/logica/sonidos";
 import * as T from "../src/logica/tiempo";
 
 const gente = ["a", "b"].map((id) => ({ id, nombre: id }));
@@ -146,9 +146,11 @@ describe("agitar", () => {
 });
 
 describe("sonidos", () => {
-  it("los 12 y la alarma suenan, sin saturar ni cortarse", () => {
-    expect(SONIDOS).toHaveLength(12);
-    for (const clave of [...SONIDOS.map((s) => s.clave), "alarma" as const]) {
+  it("los calculados suenan, sin saturar ni cortarse", () => {
+    expect(SONIDOS).toHaveLength(15);
+    const efectos = ["toque", "dados", "cubilete", "moneda", "duelo", "gana", "empate"] as const;
+    const claves: ClaveCalculada[] = [...SONIDOS.map((s) => s.clave).filter((c) => c !== "aplausos"), "alarma", ...efectos];
+    for (const clave of claves) {
       const s = sintetizar(clave);
       let pico = 0;
       let suma = 0;
@@ -157,7 +159,7 @@ describe("sonidos", () => {
       expect(pico, clave).toBeGreaterThan(0.2);
       expect(pico, clave).toBeLessThanOrEqual(1);
       expect(Math.abs(s.at(-1)!), clave).toBeLessThan(0.001);
-      expect(s.length / FRECUENCIA, clave).toBeLessThanOrEqual(5);
+      expect(s.length / FRECUENCIA, clave).toBeLessThanOrEqual(9);
     }
   });
 });

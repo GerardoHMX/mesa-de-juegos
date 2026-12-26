@@ -3,8 +3,9 @@ import type { Juego, Jugador } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { estadoAlmacenamiento } from "../plataforma/almacenamiento";
 import { AjustesMesa } from "./AjustesMesa";
+import { CopiaSeguridad } from "./CopiaSeguridad";
 import { Avatar } from "./Avatar";
-import { Segmento } from "./Controles";
+import { BorrarConAviso, Segmento } from "./Controles";
 import { EliminarApp } from "./EliminarApp";
 import { Estadisticas, FILTRO_INICIAL } from "./Estadisticas";
 import { FormJugador } from "./FormJugador";
@@ -20,21 +21,22 @@ interface Seccion {
   id: NombreIcono;
   nombre: string;
   color: string;
-  vacio?: string;
 }
 
 const SECCIONES: Seccion[] = [
-  { id: "noche", nombre: "Noche y clasificación", color: "#4b57d6" },
+  { id: "noche", nombre: "Jornada y clasificación", color: "#4b57d6" },
   { id: "guardadas", nombre: "Partidas guardadas", color: "#0b7f6d" },
   { id: "jugadores", nombre: "Jugadores frecuentes", color: "#d81e5b" },
   { id: "juegos", nombre: "Juegos y configuraciones", color: "#c25400" },
   { id: "estadisticas", nombre: "Estadísticas e historial", color: "#0a66d8" },
   { id: "ajustes", nombre: "Ajustes", color: "#5a6072" },
-  { id: "copia", nombre: "Copia de seguridad", color: "#0b7285", vacio: "Todavía no se pueden hacer copias de seguridad." },
+  { id: "copia", nombre: "Copia de seguridad", color: "#0b7285" },
   { id: "instalar", nombre: "Instalar la app", color: "#16171b" },
 ];
 
 const ELIMINAR: Seccion = { id: "eliminar", nombre: "Eliminar la app", color: "#c4162f" };
+export const enMegas = (bytes: number) =>
+  bytes < 52_429 ? "menos de 0,1 MB" : `${(bytes / 1_048_576).toLocaleString("es", { maximumFractionDigits: 1 })} MB`;
 const PAGINA_WEB = "./descargar/";
 
 function EnlaceWeb() {
@@ -64,9 +66,24 @@ function EnlaceWeb() {
 function Ajustes({ alEliminar }: { alEliminar: () => void }) {
   const tienda = useTienda();
   const [estado, setEstado] = useState<Awaited<ReturnType<typeof estadoAlmacenamiento>>>();
-  useEffect(() => void estadoAlmacenamiento().then(setEstado), []);
+  const [fotos, setFotos] = useState<{ cuantas: number; bytes: number }>();
+  const medir = () => {
+    void estadoAlmacenamiento().then(setEstado);
+    tienda.fotosTerminadas().then(setFotos, () => {});
+  };
+  useEffect(medir, []);
   return (
     <>
+      <Segmento
+        titulo="Tema"
+        valor={tienda.ajustes.tema}
+        opciones={[
+          { valor: "sistema", texto: "Del sistema" },
+          { valor: "claro", texto: "Claro" },
+          { valor: "oscuro", texto: "Oscuro" },
+        ]}
+        alCambiar={(tema) => tienda.cambiarAjustes({ tema })}
+      />
       <Segmento
         titulo="Vista del marcador"
         valor={tienda.ajustes.vistaMarcador}
@@ -80,17 +97,13 @@ function Ajustes({ alEliminar }: { alEliminar: () => void }) {
       <AjustesMesa />
       <dl class="datos">
         <div>
-          <dt>Tema</dt>
-          <dd>El del sistema</dd>
-        </div>
-        <div>
           <dt>Protección de los datos</dt>
           <dd>{estado ? (estado.protegido ? "Activada" : "No concedida por el navegador") : "…"}</dd>
         </div>
         {estado?.bytes != null && (
           <div>
             <dt>Espacio ocupado</dt>
-            <dd>{(estado.bytes / 1_048_576).toLocaleString("es", { maximumFractionDigits: 1 })} MB</dd>
+            <dd>{enMegas(estado.bytes)}</dd>
           </div>
         )}
         <div>
@@ -98,6 +111,19 @@ function Ajustes({ alEliminar }: { alEliminar: () => void }) {
           <dd>{__VERSION__}</dd>
         </div>
       </dl>
+      {fotos && fotos.cuantas > 0 && (
+        <BorrarConAviso
+          texto={`Borrar fotos de partidas terminadas (${enMegas(fotos.bytes)})`}
+          pregunta={`¿Borrar ${fotos.cuantas === 1 ? "1 foto" : `${fotos.cuantas} fotos`}? Las partidas y sus resultados se conservan.`}
+          confirmar="Borrar fotos"
+          alBorrar={() =>
+            tienda.borrarFotosTerminadas().then(
+              () => tienda.avisar("Fotos borradas"),
+              () => tienda.avisar("No se pudieron borrar las fotos"),
+            ).finally(medir)
+          }
+        />
+      )}
       <p>Los datos se guardan solo en este dispositivo.</p>
       <button type="button" class="secundario peligro" onClick={alEliminar}>
         <Icono nombre="eliminar" />
@@ -131,9 +157,13 @@ function Jugadores({ editar }: { editar: (j: Jugador | "nuevo") => void }) {
   );
 }
 
-export function Menu({ alCerrar, abrirPanel }: { alCerrar: () => void; abrirPanel: AbrirPanel }) {
+export function Menu({ alCerrar, abrirPanel, inicial }: {
+  alCerrar: () => void;
+  abrirPanel: AbrirPanel;
+  inicial?: NombreIcono;
+}) {
   const tienda = useTienda();
-  const [abierta, setAbierta] = useState<Seccion>();
+  const [abierta, setAbierta] = useState(() => SECCIONES.find((s) => s.id === inicial));
   const [juego, setJuego] = useState<Juego>();
   const [jugador, setJugador] = useState<Jugador | "nuevo">();
   // Noches y partidas abiertas una sobre otra, para que Volver las recorra.
@@ -149,7 +179,7 @@ export function Menu({ alCerrar, abrirPanel }: { alCerrar: () => void; abrirPane
   const nombreJugador = jugador === "nuevo" ? "Nuevo jugador" : jugador?.nombre;
   // El nombre de la noche se edita debajo: si cambiara el título, el campo perdería el foco.
   const titulo =
-    (noche && `Noche del ${fecha(noche.inicio)}`) ??
+    (noche && `Jornada del ${fecha(noche.inicio)}`) ??
     partida?.juegoNombre ??
     (juego && (juego.nombre || "Juego nuevo")) ??
     nombreJugador ??
@@ -207,7 +237,7 @@ export function Menu({ alCerrar, abrirPanel }: { alCerrar: () => void; abrirPane
         ) : (
           <Jugadores editar={setJugador} />
         ))}
-      {abierta?.vacio && <p>{abierta.vacio}</p>}
+      {abierta?.id === "copia" && <CopiaSeguridad alCerrar={alCerrar} />}
       {abierta?.id === "ajustes" && <Ajustes alEliminar={() => setAbierta(ELIMINAR)} />}
       {abierta === ELIMINAR && <EliminarApp alBorrarDatos={() => tienda.borrarDatos()} />}
       {abierta?.id === "instalar" && <GuiaInstalacion />}

@@ -22,6 +22,7 @@ import { Sonidos } from "./componentes/Sonidos";
 import { PanelTiempo, Vigilante } from "./componentes/Tiempo";
 import type { Panel } from "./componentes/paneles";
 import type { MotivoFallo } from "./datos/almacen";
+import { aplazarCopia, tocaCopia } from "./datos/copia";
 import type { Pantalla } from "./datos/tipos";
 import { useTienda } from "./estado";
 import { nombrePapel } from "./logica/series";
@@ -37,7 +38,7 @@ export const TEXTO_FALLO: Record<MotivoFallo, string> = {
 export function App() {
   const tienda = useTienda();
   const { ajustes, partida, fallo, mensaje } = tienda;
-  const [ventana, setVentana] = useState<"menu" | "guia" | Panel | null>(
+  const [ventana, setVentana] = useState<"menu" | "copia" | "guia" | Panel | null>(
     ajustes.guiaInstalacionVista || estaInstalada() ? null : "guia",
   );
   const [hayVersionNueva, setHayVersionNueva] = useState(false);
@@ -119,6 +120,19 @@ export function App() {
               </button>
             </div>
           )}
+          {!partida && tocaCopia(tienda.terminadas, ajustes.ultimaCopia, ajustes.copiaAplazada, Date.now()) && (
+            <div class="aviso panel" role="status">
+              <span>Llevas más de 30 días sin guardar una copia.</span>
+              <span class="doble-boton">
+                <button type="button" onClick={() => setVentana("copia")}>
+                  Guardarla
+                </button>
+                <button type="button" onClick={() => tienda.cambiarAjustes({ copiaAplazada: aplazarCopia(Date.now()) })}>
+                  Luego
+                </button>
+              </span>
+            </div>
+          )}
           {partida ? (
             <BarraPartida partida={partida} abrirPanel={setVentana} />
           ) : (
@@ -131,12 +145,14 @@ export function App() {
           )}
         </footer>
       </div>
-      {ventana === "menu" && <Menu alCerrar={cerrar} abrirPanel={setVentana} />}
+      {(ventana === "menu" || ventana === "copia") && (
+        <Menu alCerrar={cerrar} abrirPanel={setVentana} {...(ventana === "copia" && { inicial: "copia" })} />
+      )}
       {panel?.tipo === "nueva" && (
         <NuevaPartida alCerrar={cerrar} {...(panel.previos && { previos: panel.previos })} {...(panel.papel && { papel: panel.papel })} />
       )}
       {panel?.tipo === "noche" && (
-        <Hoja titulo="Noche" alCerrar={cerrar}>
+        <Hoja titulo="Jornada" alCerrar={cerrar}>
           <Noche alCerrar={cerrar} abrirPanel={setVentana} />
         </Hoja>
       )}

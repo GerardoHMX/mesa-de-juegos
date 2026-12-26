@@ -42,7 +42,7 @@ export function Sonidos() {
           Parar todo
         </button>
       </div>
-      <div class="botonera">
+      <div class="botonera" data-sonido-propio>
         {SONIDOS.map((s) => (
           <button
             key={s.clave}

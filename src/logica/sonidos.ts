@@ -1,4 +1,4 @@
-// Los sonidos se calculan aquí: no hay grabaciones ni licencias de terceros.
+// Los sonidos se calculan aquí, menos los aplausos, que son una grabación (ver CREDITOS.md).
 
 export const FRECUENCIA = 32000;
 const DOS_PI = Math.PI * 2;
@@ -16,9 +16,15 @@ export const SONIDOS = [
   { clave: "grillos", nombre: "Grillos", color: "#2f7d1f" },
   { clave: "bocina", nombre: "Bocina", color: "#0b7285" },
   { clave: "tictac", nombre: "Tic-tac", color: "#0b7f6d" },
+  { clave: "trivia", nombre: "Trivia", color: "#6a45d1" },
+  { clave: "jeopardy", nombre: "Jeopardy", color: "#1f4fc4" },
+  { clave: "burla", nombre: "Burla", color: "#b3470f" },
 ] as const;
 
+/** Sonidos cortos que acompañan a lo que se hace en la app. */
+export type ClaveEfecto = "toque" | "dados" | "cubilete" | "moneda" | "duelo" | "gana" | "empate";
 export type ClaveSonido = (typeof SONIDOS)[number]["clave"] | "alarma";
+export type ClaveCalculada = Exclude<ClaveSonido, "aplausos"> | ClaveEfecto;
 
 /** Variación repetible para las texturas. No decide ningún resultado del juego. */
 function variador(semilla: number) {
@@ -101,46 +107,25 @@ function golpe(salida: Float32Array, azar: Azar, en: number, volumen: number, ce
   mezclar(salida, en, cae * 7, (t) => f(azar() * 2 - 1) * Math.exp(-t / cae) * volumen);
 }
 
-/** Una palmada: el choque de las manos y el hueco que resuena entre ellas. */
-function palmada(salida: Float32Array, azar: Azar, en: number, volumen: number, centro: number) {
-  const hueco = banda(centro, 1.3);
-  const piel = banda(centro * 2.3, 0.8);
-  const cae = 0.011 + azar() * 0.009;
-  // Los dedos no llegan todos a la vez.
-  const segundo = 0.003 + azar() * 0.005;
-  mezclar(salida, en, 0.11, (t) => {
-    const ruido = azar() * 2 - 1;
-    const sube = Math.min(1, t / 0.0012);
-    const golpes = Math.exp(-t / cae) + (t > segundo ? 0.6 * Math.exp((segundo - t) / cae) : 0);
-    return (hueco(ruido) + piel(ruido) * 0.35 * Math.exp(-t / 0.004)) * sube * golpes * volumen;
+/** Golpe con tono: madera, metal o campana según sus parciales y lo que tarda en apagarse. */
+function toque(salida: Float32Array, en: number, volumen: number, hz: number, cae: number, parciales: readonly (readonly [number, number])[]) {
+  mezclar(salida, en, cae * 7, (t) => {
+    let s = 0;
+    for (const [k, v] of parciales) s += Math.sin(DOS_PI * hz * k * t) * v * Math.exp((-t * k ** 0.6) / cae);
+    return s * Math.min(1, t / 0.0015) * volumen;
   });
 }
 
-/** Eco de una sala pequeña, con agudos que se apagan antes. */
-function conSala(seco: Float32Array, cantidad: number): Float32Array {
-  const eco = new Float32Array(seco.length);
-  for (const [ms, vuelta] of [[29.7, 0.77], [37.1, 0.74], [41.1, 0.72], [43.7, 0.7]] as const) {
-    const n = Math.round((ms / 1000) * FRECUENCIA);
-    const cola = new Float32Array(n);
-    let suave = 0;
-    for (let i = 0; i < seco.length; i++) {
-      const sale = cola[i % n]!;
-      suave += (sale - suave) * 0.45;
-      cola[i % n] = seco[i]! + suave * vuelta;
-      eco[i]! += sale / 4;
-    }
-  }
-  for (const ms of [5, 1.7]) {
-    const n = Math.round((ms / 1000) * FRECUENCIA);
-    const cola = new Float32Array(n);
-    for (let i = 0; i < eco.length; i++) {
-      const sale = cola[i % n]!;
-      const entra = eco[i]! + sale * 0.6;
-      cola[i % n] = entra;
-      eco[i] = sale - entra * 0.6;
-    }
-  }
-  return seco.map((v, i) => v * (1 - cantidad * 0.4) + eco[i]! * cantidad);
+const MADERA = [[1, 1], [2.57, 0.4], [4.9, 0.15]] as const;
+const METAL = [[1, 1], [1.61, 0.7], [2.47, 0.5], [3.3, 0.25]] as const;
+const CAMPANA = [[1, 1], [2, 0.5], [3.01, 0.25], [4.2, 0.12]] as const;
+const LAMINA = [[1, 1], [3.98, 0.22]] as const;
+
+/** Dado contra la mesa. */
+function choque(salida: Float32Array, azar: Azar, en: number, volumen: number, grave = 1) {
+  toque(salida, en, volumen * 0.5, (950 + azar() * 700) * grave, 0.012, MADERA);
+  golpe(salida, azar, en, volumen, (2100 + azar() * 1300) * grave, 0.007, 0.8);
+  golpe(salida, azar, en, volumen * 0.8, 260 * grave, 0.014, 1.2);
 }
 
 const VOCAL = {
@@ -149,20 +134,7 @@ const VOCAL = {
   u: [330, 760, 2300],
 } as const;
 
-const RECETAS: Record<ClaveSonido, (azar: Azar) => Float32Array> = {
-  aplausos(azar) {
-    const s = lienzo(4.2);
-    for (let persona = 0; persona < 48; persona++) {
-      const ritmo = 0.19 + azar() * 0.13;
-      const centro = 750 + azar() * 1150;
-      const cerca = 0.12 + azar() ** 2.5 * 0.88;
-      const entra = azar() * 0.7;
-      const fin = 2.4 + azar() * 1.1;
-      for (let t = entra; t < fin; t += ritmo * (0.9 + azar() * 0.2))
-        palmada(s, azar, t, cerca * Math.min(1, 0.4 + (t - entra) * 2, (fin - t) * 1.3), centro);
-    }
-    return conSala(s, 0.5);
-  },
+const RECETAS: Record<ClaveCalculada, (azar: Azar) => Float32Array> = {
   victoria() {
     const s = lienzo(2.3);
     const notas: [number, number, number[]][] = [
@@ -285,6 +257,64 @@ const RECETAS: Record<ClaveSonido, (azar: Azar) => Float32Array> = {
     }
     return s;
   },
+  // Pregunta de concurso: subida rápida y dos campanadas.
+  trivia() {
+    const s = lienzo(2.6);
+    [392, 493.9, 587.3, 784].forEach((hz, i) => {
+      metal(s, i * 0.11, 0.13, hz, { brillo: 8, volumen: 0.6, sube: 0.01 });
+      toque(s, i * 0.11, 0.5, hz * 2, 0.12, CAMPANA);
+    });
+    for (const hz of [392, 493.9, 587.3]) metal(s, 0.46, 0.42, hz, { brillo: 8, volumen: 0.45, sube: 0.01 });
+    toque(s, 0.98, 1.3, 1568, 0.3, CAMPANA);
+    toque(s, 1.2, 1.5, 2093, 0.42, CAMPANA);
+    return s;
+  },
+  // Melodía propia para pensar la respuesta. No copia la del programa.
+  jeopardy(azar) {
+    const s = lienzo(8.6);
+    const pulso = 0.46;
+    const melodia: [number, number][] = [
+      [0, 493.9], [0.5, 587.3], [1, 659.3], [2, 587.3], [2.5, 493.9], [3, 440],
+      [4, 392], [4.5, 440], [5, 493.9], [6, 440], [6.5, 370], [7, 293.7],
+      [8, 493.9], [8.5, 587.3], [9, 784], [10, 740], [10.5, 659.3], [11, 587.3],
+      [12, 523.3], [12.5, 493.9], [13, 440], [14, 370], [15, 392],
+    ];
+    const bajo = [196, 293.7, 164.8, 246.9, 130.8, 196, 146.8, 220, 196, 293.7, 164.8, 246.9, 130.8, 146.8, 146.8, 98];
+    for (const [en, hz] of melodia) toque(s, en * pulso, 1, hz, 0.34, LAMINA);
+    bajo.forEach((hz, i) => {
+      toque(s, i * pulso, 0.8, hz / 2, 0.2, [[1, 1], [2, 0.6], [3, 0.25]]);
+      golpe(s, azar, (i + 0.5) * pulso, 0.25, 5200, 0.009, 1.5);
+    });
+    for (const en of [16, 16.5]) {
+      golpe(s, azar, en * pulso, 1.5, 130, 0.05, 2);
+      toque(s, en * pulso, 1.3, 98, 0.16, [[1, 1], [1.5, 0.4]]);
+    }
+    return s;
+  },
+  // "Ña, ña, ña, ña, ña" a coro, y una pedorreta.
+  burla(azar) {
+    const s = lienzo(3.1);
+    const notas: [number, number, number][] = [
+      [0, 0.24, 392], [0.28, 0.24, 392], [0.56, 0.24, 329.6], [0.84, 0.24, 440], [1.12, 0.24, 392], [1.4, 0.55, 329.6],
+    ];
+    for (const [desvio, retraso, boca] of [[1, 0, 1], [1.012, 0.02, 1.12], [0.5, 0.012, 0.86]] as const)
+      for (const [en, dura, hz] of notas)
+        cantar(s, azar, {
+          en: en + retraso, dura,
+          tono: (t) => hz * desvio * (1 - 0.14 * Math.exp(-t / 0.035)),
+          // De "ñ" a "a": la boca se abre al empezar.
+          formantes: [820 * boca, 1750 * boca, 2900 * boca],
+          volumen: 1, sube: 0.05, baja: 0.05, aire: 0.05,
+        });
+    let fase = 0;
+    const labios = banda(420, 0.7);
+    mezclar(s, 2.08, 0.95, (t) => {
+      fase += (62 - 22 * t + 6 * Math.sin(t * 21)) / FRECUENCIA;
+      const abre = Math.max(0, Math.sin(DOS_PI * fase)) ** 3;
+      return labios(abre * (0.8 + azar() * 0.7) - 0.2) * 3.2 * forma(t, 0.95, 0.03, 0.25);
+    });
+    return s;
+  },
   alarma() {
     const s = lienzo(1.5);
     for (let i = 0; i < 3; i++)
@@ -292,10 +322,62 @@ const RECETAS: Record<ClaveSonido, (azar: Azar) => Float32Array> = {
         mezclar(s, i * 0.45, 0.4, (t) => Math.sin(DOS_PI * hz * t) * Math.exp(-t / 0.16) * forma(t, 0.4, 0.004, 0.05) * v);
     return s;
   },
+  toque(azar) {
+    const s = lienzo(0.09);
+    toque(s, 0, 1, 1250, 0.009, MADERA);
+    golpe(s, azar, 0, 0.3, 3200, 0.003, 0.8);
+    return s;
+  },
+  dados(azar) {
+    const s = lienzo(0.85);
+    // Dos dados que ruedan: rebotes cada vez más juntos y flojos.
+    for (const inicio of [0.02, 0.09])
+      for (let t = inicio, salto = 0.15, v = 1; t < 0.66; t += salto, salto *= 0.8 + azar() * 0.12, v *= 0.84)
+        choque(s, azar, t, v * (0.8 + azar() * 0.4));
+    return s;
+  },
+  cubilete(azar) {
+    const s = lienzo(0.95);
+    // Dentro del vaso suena apagado; después golpea la mesa y salen los dados.
+    for (let t = 0; t < 0.34; t += 0.022 + azar() * 0.03) choque(s, azar, t, 0.3 + azar() * 0.35, 0.55);
+    golpe(s, azar, 0.38, 2.4, 150, 0.035, 1.3);
+    for (let i = 0; i < 9; i++) choque(s, azar, 0.4 + i * 0.03 + azar() * 0.03, 0.85 - i * 0.07);
+    return s;
+  },
+  moneda(azar) {
+    const s = lienzo(1.25);
+    toque(s, 0, 1, 2750, 0.16, METAL);
+    // El canto brilla al girar en el aire.
+    mezclar(s, 0.02, 0.56, (t) => Math.sin(DOS_PI * 4420 * t) * (0.5 + 0.5 * Math.sin(DOS_PI * 19 * t)) * 0.16 * forma(t, 0.56, 0.05, 0.2));
+    for (let t = 0.6, salto = 0.13, v = 0.9; salto > 0.02; t += salto, salto *= 0.7, v *= 0.72) {
+      toque(s, t, v, 2500 + azar() * 160, 0.07, METAL);
+      golpe(s, azar, t, v * 0.4, 700, 0.01, 1);
+    }
+    return s;
+  },
+  // Piedra, papel, tijera: tres golpes de puño antes de enseñar la mano.
+  duelo(azar) {
+    const s = lienzo(0.85);
+    [0.04, 0.31, 0.58].forEach((en, i) => {
+      golpe(s, azar, en, 2, 170, 0.03, 1.4);
+      toque(s, en, 0.7, 330 + i * 70, 0.04, MADERA);
+    });
+    return s;
+  },
+  gana() {
+    const s = lienzo(1);
+    [523.3, 659.3, 1046.5].forEach((hz, i) => toque(s, i * 0.1, 1, hz, 0.12 + i * 0.03, CAMPANA));
+    return s;
+  },
+  empate() {
+    const s = lienzo(0.5);
+    [440, 370].forEach((hz, i) => toque(s, i * 0.12, 1, hz, 0.045, MADERA));
+    return s;
+  },
 };
 
 /** Muestras entre -1 y 1, con un volumen parecido en todos los sonidos. */
-export function sintetizar(clave: ClaveSonido): Float32Array<ArrayBuffer> {
+export function sintetizar(clave: ClaveCalculada): Float32Array<ArrayBuffer> {
   const s = RECETAS[clave](variador(clave.length * 7919 + clave.charCodeAt(0)));
   // El volumen se mide solo donde suena: los silencios no cuentan.
   let pico = 0;

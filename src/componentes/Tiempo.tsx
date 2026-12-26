@@ -3,7 +3,9 @@ import type { Partida } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { pasarTurno } from "../logica/partida";
 import { agotado, configurarTiempo, corre, iniciar, leerTiempo, pausar, reiniciar, textoTiempo } from "../logica/tiempo";
-import { parar, ponerVolumen, reproducir } from "../plataforma/audio";
+import { parar, ponerVolumen, reproducir, sonarAlTocar } from "../plataforma/audio";
+import { mantenerEncendida } from "../plataforma/pantalla";
+import { aplicarTema } from "../plataforma/tema";
 import { CamposTiempo } from "./CamposTiempo";
 import { Hoja } from "./Hoja";
 import { Icono } from "./Iconos";
@@ -141,12 +143,16 @@ export function PanelTiempo({ partida: p, alCerrar, abrirPanel }: {
   );
 }
 
-/** Avisa al acabarse el tiempo, guarda por dónde va y mantiene la pantalla encendida. */
+/** Lo que ocurre sin pantalla propia: fin del tiempo, volumen, tema, toques y pantalla encendida. */
 export function Vigilante() {
   const tienda = useTienda();
   const { partida: p, ajustes } = tienda;
   const activo = p?.estado === "activa" && corre(p);
+  const encendida = activo || (p?.estado === "activa" && ajustes.pantallaEncendida);
 
+  useEffect(() => aplicarTema(ajustes.tema), [ajustes.tema]);
+  useEffect(() => sonarAlTocar(() => tienda.ajustes.sonidoBotones), [tienda]);
+  useEffect(() => (encendida ? mantenerEncendida() : undefined), [encendida]);
   useEffect(() => ponerVolumen(ajustes.volumen, ajustes.sonido), [ajustes.volumen, ajustes.sonido]);
 
   useEffect(() => {
@@ -171,30 +177,12 @@ export function Vigilante() {
     if (!activo) return;
     const marcar = () => tienda.marcarTiempo();
     const id = setInterval(marcar, 5000);
-    let bloqueo: WakeLockSentinel | undefined;
-    let vivo = true;
-    // El sistema suelta la pantalla al salir de la app: se pide de nuevo al volver.
-    const encender = () =>
-      navigator.wakeLock?.request("screen").then(
-        (b) => {
-          if (vivo) bloqueo = b;
-          else void b.release();
-        },
-        () => {},
-      );
-    const alCambiar = () => {
-      marcar();
-      if (document.visibilityState === "visible") void encender();
-    };
-    void encender();
-    document.addEventListener("visibilitychange", alCambiar);
+    document.addEventListener("visibilitychange", marcar);
     window.addEventListener("pagehide", marcar);
     return () => {
-      vivo = false;
       clearInterval(id);
-      document.removeEventListener("visibilitychange", alCambiar);
+      document.removeEventListener("visibilitychange", marcar);
       window.removeEventListener("pagehide", marcar);
-      void bloqueo?.release();
     };
   }, [activo, tienda]);
 

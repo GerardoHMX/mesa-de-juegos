@@ -1,7 +1,8 @@
 import { createContext } from "preact";
 import { useContext, useLayoutEffect, useReducer } from "preact/hooks";
 import { type Almacen, ErrorAlmacen, type MotivoFallo } from "./datos/almacen";
-import { type Ajustes, AZAR_INICIAL, type EstadoAzar, type Foto, type Id, type Juego, type Jugador, type Noche, type Participante, type Partida, type Serie } from "./datos/tipos";
+import { combinar, type Copia, crearCopia } from "./datos/copia";
+import { type Ajustes, AJUSTES_INICIALES, AZAR_INICIAL, type EstadoAzar, type Foto, type Id, type Juego, type Jugador, type Noche, type Participante, type Partida, type Serie } from "./datos/tipos";
 import { nuevoId } from "./logica/azar";
 import { unirJuegos } from "./logica/juegos";
 import { prepararAzar, soltarCubilete } from "./logica/mesa";
@@ -56,7 +57,7 @@ export class Tienda {
     ]);
     this.noches = noches;
     this.series = series;
-    if (azar) this.azar = azar;
+    this.azar = azar ?? AZAR_INICIAL;
     this.jugadores = jugadores.sort((x, y) => x.creadoEn - y.creadoEn);
     this.guardados = juegos;
     this.juegos = unirJuegos(juegos);
@@ -65,7 +66,7 @@ export class Tienda {
     // El tiempo con la app cerrada no cuenta: el cronómetro vuelve en pausa.
     this.partida = ultima ? detener(ultima) : null;
     this.archivo = partidas.filter((p) => p !== ultima);
-    if (this.partida) this.estados = (await a.obtener("deshacer", this.partida.id))?.estados ?? [];
+    this.estados = this.partida ? ((await a.obtener("deshacer", this.partida.id))?.estados ?? []) : [];
   }
 
   suscribir(oyente: () => void) {
@@ -437,6 +438,62 @@ export class Tienda {
       this.urls.set(id, url);
     }
     return url;
+  }
+
+  // ---------- Copia de seguridad ----------
+
+  private get abierto(): Almacen {
+    if (!this.almacen) throw new ErrorAlmacen("no_disponible");
+    return this.almacen;
+  }
+
+  async hacerCopia(): Promise<Blob> {
+    this.marcarTiempo();
+    return crearCopia(await this.abierto.leerTodo());
+  }
+
+  /** Si algo falla, lo que había sigue igual. */
+  async restaurar({ datos }: Copia, modo: "combinar" | "reemplazar") {
+    const a = this.abierto;
+    this.marcarTiempo();
+    // La fecha de la copia y la guía son cosa de cada dispositivo.
+    const { ultimaCopia: _u, copiaAplazada: _c, ...ajustes } = datos.ajustes;
+    const { ultimaCopia, copiaAplazada, guiaInstalacionVista, ultimaPantalla } = this.ajustes;
+    const propios = {
+      guiaInstalacionVista,
+      ultimaPantalla,
+      ...(ultimaCopia !== undefined && { ultimaCopia }),
+      ...(copiaAplazada !== undefined && { copiaAplazada }),
+    };
+    await a.sustituirTodo(
+      modo === "combinar" ? combinar(await a.leerTodo(), datos) : { ...datos, ajustes: { ...ajustes, ...propios } },
+    );
+    this.ajustes = { ...AJUSTES_INICIALES, ...(await a.leerAjustes()) };
+    this.urls.clear();
+    this.fallos.clear();
+    await this.cargar();
+    this.emitir();
+  }
+
+  // ---------- Fotos de partidas terminadas ----------
+
+  async fotosTerminadas() {
+    const ids = new Set(this.terminadas.flatMap((p) => p.fotos));
+    if (ids.size === 0 || !this.almacen) return { cuantas: 0, bytes: 0 };
+    const fotos = (await this.almacen.listar("fotos")).filter((f) => ids.has(f.id));
+    return { cuantas: fotos.length, bytes: fotos.reduce((n, f) => n + f.blob.size, 0) };
+  }
+
+  async borrarFotosTerminadas() {
+    const a = this.abierto;
+    for (const p of this.terminadas.filter((x) => x.fotos.length > 0)) {
+      const nueva: Partida = { ...p, fotos: [] };
+      await a.cambiarFotos(nueva, [], p.fotos);
+      if (this.partida?.id === p.id) this.partida = { ...this.partida, fotos: [] };
+      else this.archivo = this.archivo.map((x) => (x.id === p.id ? { ...x, fotos: [] } : x));
+      for (const f of p.fotos) this.urls.delete(f);
+    }
+    this.emitir();
   }
 
   async borrarDatos() {

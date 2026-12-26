@@ -15,7 +15,7 @@ export const fecha = (ms: number) =>
   (new Date(ms).getFullYear() === new Date().getFullYear() ? DIA : DIA_CON_ANO).format(ms).replace(",", "");
 export const fechaInicial = (ms: number) => mayuscula(fecha(ms));
 
-export const tituloNoche = (n: DatosNoche) => n.nombre?.trim() || `Noche del ${fecha(n.inicio)}`;
+export const tituloNoche = (n: DatosNoche) => n.nombre?.trim() || `Jornada del ${fecha(n.inicio)}`;
 
 export function useGanadoresNoche() {
   const tienda = useTienda();
@@ -73,7 +73,7 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
   if (!n)
     return (
       <>
-        <p>No hay ninguna noche abierta. Empieza sola con la próxima partida.</p>
+        <p>No hay ninguna jornada abierta. Empieza sola con la próxima partida.</p>
         <button type="button" class="principal" onClick={() => abrirPanel({ tipo: "nueva" })}>
           Nueva partida
         </button>
@@ -88,12 +88,12 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
   return (
     <>
       <label class="campo">
-        <span class="oculto">Nombre de la noche</span>
+        <span class="oculto">Nombre de la jornada</span>
         <input
           type="text"
           maxLength={40}
           autoComplete="off"
-          placeholder={`Noche del ${fecha(n.inicio)}`}
+          placeholder={`Jornada del ${fecha(n.inicio)}`}
           value={n.nombre ?? ""}
           onInput={(e) => tienda.guardarNoche({ ...n, nombre: e.currentTarget.value })}
         />
@@ -164,7 +164,7 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
       )}
       {abierta && enCurso && (
         <>
-          <p class="nota">Para cerrar la noche, antes termina o guarda la partida en curso.</p>
+          <p class="nota">Para cerrar la jornada, antes termina o guarda la partida en curso.</p>
           <div class="pareja">
             <button type="button" class="secundario" onClick={() => abrirPanel({ tipo: "guardar" })}>
               Guardarla
@@ -183,16 +183,16 @@ export function Noche({ noche, alCerrar, abrirPanel, verPartida }: {
           onClick={() => {
             const texto = textoGanadores(c);
             tienda.cerrarNoche();
-            tienda.avisar(c.ganadores.length ? `Noche cerrada. ${texto}` : "Noche cerrada");
+            tienda.avisar(c.ganadores.length ? `Jornada cerrada. ${texto}` : "Jornada cerrada");
             alCerrar();
           }}
         >
-          {c.pendiente ? "Resuelve el empate para cerrar" : "Cerrar la noche"}
+          {c.pendiente ? "Resuelve el empate para cerrar" : "Cerrar la jornada"}
         </button>
       )}
       {!abierta && !tienda.noche && (
         <button type="button" class="secundario" onClick={() => tienda.reabrirNoche(n.id)}>
-          Volver a abrir esta noche
+          Volver a abrir esta jornada
         </button>
       )}
     </>

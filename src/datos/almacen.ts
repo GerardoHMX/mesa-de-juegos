@@ -15,6 +15,12 @@ export interface Colecciones {
 
 export type NombreColeccion = keyof Colecciones;
 
+/** Todo lo guardado, tal como entra y sale de una copia de seguridad. */
+export type Volcado = { [C in NombreColeccion]: Colecciones[C][] } & {
+  ajustes: Partial<Ajustes>;
+  azar?: EstadoAzar;
+};
+
 export interface Almacen {
   obtener<C extends NombreColeccion>(coleccion: C, id: string): Promise<Colecciones[C] | undefined>;
   listar<C extends NombreColeccion>(coleccion: C): Promise<Colecciones[C][]>;
@@ -32,6 +38,9 @@ export interface Almacen {
   guardarAjustes(ajustes: Ajustes): Promise<void>;
   leerAzar(): Promise<EstadoAzar | undefined>;
   guardarAzar(azar: EstadoAzar): Promise<void>;
+  leerTodo(): Promise<Volcado>;
+  /** Sustituye todo lo guardado, o no cambia nada si algo falla. */
+  sustituirTodo(datos: Volcado): Promise<void>;
   /** Vacía todas las colecciones y los ajustes, o ninguna si algo falla. */
   borrarTodo(): Promise<void>;
   cerrar(): void;

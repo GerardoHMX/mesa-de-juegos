@@ -1,9 +1,11 @@
-import { type ClaveSonido, FRECUENCIA, sintetizar } from "../logica/sonidos";
+import { type ClaveCalculada, type ClaveEfecto, type ClaveSonido, FRECUENCIA, sintetizar } from "../logica/sonidos";
+import urlAplausos from "../recursos/aplausos.mp3?url";
 
 let contexto: AudioContext | undefined;
 let salida: GainNode | undefined;
 let nivel = 0.8;
-const muestras = new Map<ClaveSonido, AudioBuffer>();
+const muestras = new Map<ClaveCalculada, AudioBuffer>();
+let aplausos: Promise<AudioBuffer> | undefined;
 const sonando = new Map<ClaveSonido, AudioBufferSourceNode>();
 const oyentes = new Set<() => void>();
 const avisar = () => oyentes.forEach((f) => f());
@@ -18,6 +20,8 @@ function abrir() {
     limitador.threshold.value = -8;
     limitador.ratio.value = 12;
     salida.connect(limitador).connect(contexto.destination);
+    // Se lee ya, para que suene sin espera al tocar su botón.
+    grabacion().catch(() => {});
   }
   // En iPhone queda "interrupted" tras una llamada.
   if (contexto.state !== "running") void contexto.resume().catch(() => {});
@@ -31,7 +35,19 @@ export function prepararAudio() {
     document.addEventListener(evento, () => void abrir(), { capture: true, passive: true });
 }
 
-function muestra(clave: ClaveSonido): AudioBuffer {
+/** Los aplausos son lo único grabado. Si falla la lectura, el siguiente toque lo intenta otra vez. */
+function grabacion(): Promise<AudioBuffer> {
+  aplausos ??= fetch(urlAplausos)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`Aplausos: ${r.status}`))))
+    .then((datos) => contexto!.decodeAudioData(datos))
+    .catch((error) => {
+      aplausos = undefined;
+      throw error;
+    });
+  return aplausos;
+}
+
+function calculada(clave: ClaveCalculada): AudioBuffer {
   let m = muestras.get(clave);
   if (!m) {
     const datos = sintetizar(clave);
@@ -54,23 +70,55 @@ export function reproducir(clave: ClaveSonido) {
   if (!("AudioContext" in window)) return;
   parar(clave);
   const fuente = abrir().createBufferSource();
-  fuente.buffer = muestra(clave);
   fuente.connect(salida!);
-  fuente.onended = () => {
+  const acabar = () => {
     if (sonando.get(clave) !== fuente) return;
     sonando.delete(clave);
     avisar();
   };
+  const empezar = (m: AudioBuffer) => {
+    // Se pudo parar o reiniciar mientras se leía.
+    if (sonando.get(clave) !== fuente) return;
+    fuente.buffer = m;
+    fuente.start();
+  };
+  fuente.onended = acabar;
   sonando.set(clave, fuente);
-  fuente.start();
+  if (clave === "aplausos") grabacion().then(empezar, acabar);
+  else empezar(calculada(clave));
   avisar();
+}
+
+const VOLUMEN_EFECTO: Record<ClaveEfecto, number> = {
+  toque: 0.3,
+  dados: 0.85,
+  cubilete: 0.85,
+  moneda: 0.6,
+  duelo: 0.8,
+  gana: 0.6,
+  empate: 0.6,
+};
+let vuelta = 0;
+
+/** Sonido corto de acompañamiento: no cuenta en "Parar todo". */
+export function efecto(clave: ClaveEfecto) {
+  // Sin un toque previo quedaría en espera y sonaría a destiempo.
+  if (!("AudioContext" in window) || nivel === 0 || navigator.userActivation?.hasBeenActive === false) return;
+  const fuente = abrir().createBufferSource();
+  fuente.buffer = calculada(clave);
+  // Un pequeño cambio de tono evita que se repita idéntico.
+  if (clave !== "gana") fuente.playbackRate.value = [1, 0.95, 1.04, 0.98, 1.06][vuelta++ % 5]!;
+  const volumen = contexto!.createGain();
+  volumen.gain.value = VOLUMEN_EFECTO[clave];
+  fuente.connect(volumen).connect(salida!);
+  fuente.start();
 }
 
 export function parar(clave?: ClaveSonido) {
   for (const [c, fuente] of [...sonando]) {
     if (clave && c !== clave) continue;
     sonando.delete(c);
-    fuente.stop();
+    if (fuente.buffer) fuente.stop();
   }
   avisar();
 }
@@ -81,4 +129,16 @@ export const algoSuena = () => sonando.size > 0;
 export function alCambiarSonido(f: () => void) {
   oyentes.add(f);
   return () => void oyentes.delete(f);
+}
+
+const TOCABLES = "button, a, select, summary, input[type=checkbox], input[type=radio]";
+
+/** Suena al pulsar cualquier botón, salvo los que ya tienen su propio sonido. */
+export function sonarAlTocar(activo: () => boolean) {
+  const alPulsar = (e: MouseEvent) => {
+    const boton = (e.target as Element).closest?.(TOCABLES);
+    if (boton && !boton.closest("[data-sonido-propio]") && activo()) efecto("toque");
+  };
+  document.addEventListener("click", alPulsar, true);
+  return () => document.removeEventListener("click", alPulsar, true);
 }

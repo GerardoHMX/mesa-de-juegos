@@ -195,6 +195,7 @@ export const AZAR_INICIAL: EstadoAzar = {
 };
 
 export type Sensibilidad = "baja" | "media" | "alta";
+export type Tema = "sistema" | "claro" | "oscuro";
 export type Pantalla = "marcador" | "azar" | "sonidos";
 
 export interface Ajustes {
@@ -204,10 +205,19 @@ export interface Ajustes {
   agitar: boolean;
   sensibilidad: Sensibilidad;
   sonido: boolean;
+  /** Sonido corto al pulsar cualquier botón. */
+  sonidoBotones: boolean;
   /** De 0 a 100. */
   volumen: number;
   vibracion: boolean;
   moneda: [string, string];
+  tema: Tema;
+  /** Durante toda la partida, y no solo con el cronómetro en marcha. */
+  pantallaEncendida: boolean;
+  /** Cuándo se guardó la última copia de seguridad de este dispositivo. */
+  ultimaCopia?: number;
+  /** No recordar la copia hasta entonces. */
+  copiaAplazada?: number;
 }
 
 export const AJUSTES_INICIALES: Ajustes = {
@@ -217,7 +227,10 @@ export const AJUSTES_INICIALES: Ajustes = {
   agitar: false,
   sensibilidad: "media",
   sonido: true,
+  sonidoBotones: true,
   volumen: 80,
   vibracion: true,
   moneda: ["Cara", "Cruz"],
+  tema: "sistema",
+  pantallaEncendida: false,
 };

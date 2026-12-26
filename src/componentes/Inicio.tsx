@@ -26,7 +26,7 @@ export function Inicio({ abrirPanel }: { abrirPanel: AbrirPanel }) {
             <small>
               {jugadas.length === 1 ? "1 partida" : `${jugadas.length} partidas`}. {textoGanadores(tienda.clasificacion(n))}.
             </small>
-            {olvidada && <small>Sigue abierta. Ciérrala antes de empezar otra noche.</small>}
+            {olvidada && <small>Sigue abierta. Ciérrala antes de empezar otra jornada.</small>}
           </span>
           <Icono nombre="avanzar" />
         </button>
