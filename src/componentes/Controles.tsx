@@ -16,7 +16,7 @@ export function Segmento<T extends string | number>(p: PropsSegmento<T>) {
   return (
     <fieldset class="grupo">
       <legend class={p.ocultarTitulo ? "oculto" : ""}>{p.titulo}</legend>
-      <div class={`segmento ${p.apilado ? "apilado" : ""}`}>
+      <div class={`segmento ${p.apilado ? "apilado" : p.opciones.length > 4 ? "a-medida" : ""}`}>
         {p.opciones.map((o) => (
           <label key={String(o.valor)}>
             <input type="radio" name={id} checked={o.valor === p.valor} onChange={() => p.alCambiar(o.valor)} />

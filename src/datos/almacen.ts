@@ -1,7 +1,7 @@
 // Contrato de la capa de datos. La interfaz solo conoce este archivo, así que
 // más adelante se puede añadir otra implementación sin tocar las pantallas.
 
-import type { Ajustes, Foto, Juego, Jugador, Noche, Partida, PilaDeshacer, Serie } from "./tipos";
+import type { Ajustes, EstadoAzar, Foto, Juego, Jugador, Noche, Partida, PilaDeshacer, Serie } from "./tipos";
 
 export interface Colecciones {
   jugadores: Jugador;
@@ -28,6 +28,8 @@ export interface Almacen {
   borrar(coleccion: NombreColeccion, id: string): Promise<void>;
   leerAjustes(): Promise<Partial<Ajustes>>;
   guardarAjustes(ajustes: Ajustes): Promise<void>;
+  leerAzar(): Promise<EstadoAzar | undefined>;
+  guardarAzar(azar: EstadoAzar): Promise<void>;
   /** Vacía todas las colecciones y los ajustes, o ninguna si algo falla. */
   borrarTodo(): Promise<void>;
   cerrar(): void;

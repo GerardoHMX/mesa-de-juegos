@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { registerSW } from "virtual:pwa-register";
+import { Azar } from "./componentes/Azar";
 import { BarraPartida } from "./componentes/BarraPartida";
 import { Fondo } from "./componentes/Dibujos";
 import { GuiaInstalacion } from "./componentes/GuiaInstalacion";
@@ -11,7 +12,10 @@ import { NuevaPartida } from "./componentes/NuevaPartida";
 import { PanelHistorial } from "./componentes/PanelHistorial";
 import { PanelMesa } from "./componentes/PanelMesa";
 import { PanelTerminar } from "./componentes/PanelTerminar";
-import { Pantallas } from "./componentes/Pantallas";
+import { Pantallas, SinPartida } from "./componentes/Pantallas";
+import { RelojDoble } from "./componentes/RelojDoble";
+import { Sonidos } from "./componentes/Sonidos";
+import { PanelTiempo, Vigilante } from "./componentes/Tiempo";
 import type { Panel } from "./componentes/paneles";
 import type { MotivoFallo } from "./datos/almacen";
 import type { Pantalla } from "./datos/tipos";
@@ -78,7 +82,15 @@ export function App() {
         <Pantallas
           actual={ajustes.ultimaPantalla}
           alCambiar={cambiarPantalla}
-          contenido={{ marcador: partida && <Marcador key={partida.id} partida={partida} abrirPanel={setVentana} /> }}
+          contenido={{
+            marcador: partida ? (
+              <Marcador key={partida.id} partida={partida} abrirPanel={setVentana} />
+            ) : (
+              <SinPartida />
+            ),
+            azar: <Azar activo={ajustes.ultimaPantalla === "azar" && ventana === null} />,
+            sonidos: <Sonidos />,
+          }}
         />
         <footer class="barra">
           {fallo && (
@@ -112,6 +124,13 @@ export function App() {
       )}
       {partida && panel?.tipo === "mesa" && <PanelMesa partida={partida} alCerrar={cerrar} />}
       {partida && panel?.tipo === "historial" && <PanelHistorial partida={partida} alCerrar={cerrar} />}
+      {partida && panel?.tipo === "tiempo" && (
+        <PanelTiempo partida={partida} alCerrar={cerrar} abrirPanel={setVentana} />
+      )}
+      {partida && panel?.tipo === "reloj" && (
+        <RelojDoble partida={partida} alCerrar={cerrar} abrirPanel={setVentana} />
+      )}
+      <Vigilante />
       {partida && panel?.tipo === "terminar" && (
         <PanelTerminar partida={partida} alCerrar={cerrar} {...(panel.ganador && { ganador: panel.ganador })} />
       )}

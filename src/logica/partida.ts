@@ -3,6 +3,7 @@
 
 import type { ConfigJuego, Id, Juego, Jugador, Participante, Partida, Resultado } from "../datos/tipos";
 import { barajar, enteroAlAzar, nuevoId } from "./azar";
+import { tiempoInicial } from "./tiempo";
 
 export type Inicio = "orden" | "sortear" | "barajar";
 
@@ -31,7 +32,7 @@ export function crearPartida(
       sentido: config.sentidoInicial,
       repeticiones: 0,
     },
-    tiempo: { acumuladoMs: 0 },
+    tiempo: tiempoInicial(config.tiempo, ids),
     ordenEliminacion: [],
     ordenLlegada: [],
     fotos: [],

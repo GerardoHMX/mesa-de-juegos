@@ -26,6 +26,19 @@ Completan o corrigen la especificación 1.0.
 - **Deshacer:** conserva 60 pasos, también al cerrar la app.
 - **Guardado:** los cambios hechos a un juego incluido se guardan aparte, para poder restaurarlo.
 
+## Fase 3
+
+- **Sonidos:** los 12 y la alarma se generan con código propio. No hay grabaciones, licencias de terceros ni descargas. Cada uno se puede sustituir por separado.
+- **Agitar:** exige tres sacudidas en sentidos opuestos. Tras lanzar, espera 1,5 segundos y a que el móvil se calme. Los umbrales están por ajustar con móviles reales.
+- **Permiso de movimiento en iPhone:** se pide al activar la opción. Si se cierra la app, se vuelve a pedir en el primer lanzamiento con el botón.
+- **Cronómetro:** se configura en cada juego, al crear la partida o durante ella. Cambiarlo a mitad de partida lo pone de nuevo y no se deshace.
+- **Deshacer y tiempo:** deshacer un turno recupera el tiempo de entonces. Deshacer puntos no toca el reloj.
+- **App cerrada:** el cronómetro vuelve en pausa, sin contar el tiempo que estuvo cerrada.
+- **Reloj doble:** solo se ofrece con dos jugadores. Con el reloj en pausa no se suma incremento.
+- **Pantalla encendida:** se mantiene mientras el cronómetro corre. La opción para toda la partida queda para la fase 5.
+- **Azar y deshacer:** las tiradas no se deshacen. Se conservan al cerrar la app y se limpian al empezar otra partida.
+- **Cubilete:** al cambiar el turno se sueltan los dados y la jugada queda en la lista. No se reconocen escaleras.
+
 ## Para fases posteriores
 
 - **Noches:** las partidas terminadas en la fase 2 no pertenecen a ninguna noche. Al añadirlas habrá que agruparlas por fecha.
@@ -34,5 +47,4 @@ Completan o corrigen la especificación 1.0.
 
 - Una partida guardada cuenta para la noche en que termina.
 - Compartir la victoria de una serie suma 1 a cada ganador.
-- Si la app se cerró del todo, el cronómetro se reabre en pausa.
 - El número de participantes de cada juego cuenta jugadores, no equipos.

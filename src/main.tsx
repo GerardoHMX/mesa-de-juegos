@@ -6,9 +6,11 @@ import { type Ajustes, AJUSTES_INICIALES } from "./datos/tipos";
 import { ContextoTienda, Tienda } from "./estado";
 import "./estilos.css";
 import { pedirPersistencia } from "./plataforma/almacenamiento";
+import { prepararAudio } from "./plataforma/audio";
 import { prepararInstalacion } from "./plataforma/instalacion";
 
 prepararInstalacion();
+prepararAudio();
 
 async function arrancar() {
   let almacen: Almacen | null = null;

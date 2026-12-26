@@ -1,8 +1,11 @@
 import { createContext } from "preact";
 import { useContext, useLayoutEffect, useReducer } from "preact/hooks";
 import { type Almacen, ErrorAlmacen, type MotivoFallo } from "./datos/almacen";
-import type { Ajustes, Foto, Id, Juego, Jugador, Partida } from "./datos/tipos";
+import { type Ajustes, AZAR_INICIAL, type EstadoAzar, type Foto, type Id, type Juego, type Jugador, type Partida } from "./datos/tipos";
 import { unirJuegos } from "./logica/juegos";
+import { prepararAzar, soltarCubilete } from "./logica/mesa";
+import { participanteDe } from "./logica/partida";
+import { congelar, corre, detener, trasAccion, trasDeshacer } from "./logica/tiempo";
 
 export const MAX_DESHACER = 60;
 
@@ -15,6 +18,7 @@ export class Tienda {
   juegos: Juego[] = unirJuegos([]);
   partida: Partida | null = null;
   estados: Partida[] = [];
+  azar: EstadoAzar = AZAR_INICIAL;
   mensaje = "";
 
   private guardados: Juego[] = [];
@@ -34,16 +38,20 @@ export class Tienda {
   async cargar() {
     const a = this.almacen;
     if (!a) return;
-    const [jugadores, juegos, partidas] = await Promise.all([
+    const [jugadores, juegos, partidas, azar] = await Promise.all([
       a.listar("jugadores"),
       a.listar("juegos"),
       a.listar("partidas"),
+      a.leerAzar(),
     ]);
+    if (azar) this.azar = azar;
     this.jugadores = jugadores.sort((x, y) => x.creadoEn - y.creadoEn);
     this.guardados = juegos;
     this.juegos = unirJuegos(juegos);
     const activas = partidas.filter((p) => p.estado === "activa");
-    this.partida = activas.sort((x, y) => y.actualizadaEn - x.actualizadaEn)[0] ?? null;
+    const ultima = activas.sort((x, y) => y.actualizadaEn - x.actualizadaEn)[0];
+    // El tiempo con la app cerrada no cuenta: el cronómetro vuelve en pausa.
+    this.partida = ultima ? detener(ultima) : null;
     if (this.partida) this.estados = (await a.obtener("deshacer", this.partida.id))?.estados ?? [];
   }
 
@@ -103,6 +111,7 @@ export class Tienda {
     this.soltarPasos();
     this.partida = partida;
     this.estados = [];
+    this.cambiarAzar((e) => prepararAzar(e, partida.config.azar));
     this.guardarPartida();
   }
 
@@ -111,17 +120,53 @@ export class Tienda {
     if (!anterior) return;
     const nueva = cambio(anterior);
     if (nueva === anterior) return;
-    this.estados = [...this.estados, anterior].slice(-MAX_DESHACER);
-    this.partida = { ...nueva, actualizadaEn: Date.now() };
+    const ahora = Date.now();
+    this.estados = [...this.estados, congelar(anterior, ahora)].slice(-MAX_DESHACER);
+    this.partida = { ...trasAccion(anterior, nueva, ahora), actualizadaEn: ahora };
+    this.soltarDados(anterior);
     this.guardarPartida();
   }
 
   deshacer() {
     const anterior = this.estados.at(-1);
-    if (!anterior) return;
+    const actual = this.partida;
+    if (!anterior || !actual) return;
     this.estados = this.estados.slice(0, -1);
-    this.partida = anterior;
+    this.partida = trasDeshacer(actual, anterior, Date.now());
+    this.soltarDados(actual);
     this.guardarPartida();
+  }
+
+  /** Cambios del cronómetro: no ocupan un paso de deshacer. */
+  ajustarTiempo(cambio: (p: Partida, ahora: number) => Partida) {
+    if (!this.partida) return;
+    this.partida = cambio(this.partida, Date.now());
+    this.guardarPartida();
+  }
+
+  /** Guarda por dónde va el reloj, por si el sistema cierra la app. */
+  marcarTiempo() {
+    const p = this.partida;
+    if (p && corre(p)) this.guardar("partida", (a) => a.guardar("partidas", congelar(p, Date.now())));
+  }
+
+  /** Quien tira ahora, para anotarlo en las tiradas. */
+  get quienTira() {
+    const p = this.partida;
+    return p?.estado === "activa" ? participanteDe(p, p.turno.actual)?.nombre : undefined;
+  }
+
+  cambiarAzar(cambio: (e: EstadoAzar) => EstadoAzar) {
+    const azar = cambio(this.azar);
+    if (azar === this.azar) return;
+    this.azar = azar;
+    this.guardar("azar", (a) => a.guardarAzar(azar));
+  }
+
+  /** Al cambiar el turno, los dados del Cubilete vuelven al vaso. */
+  private soltarDados({ turno }: Partida) {
+    const nuevo = this.partida!.turno;
+    if (nuevo.actual !== turno.actual || nuevo.repeticiones !== turno.repeticiones) this.cambiarAzar(soltarCubilete);
   }
 
   /** Deja la mesa libre. La partida terminada ya está guardada. */
@@ -141,7 +186,10 @@ export class Tienda {
 
   private guardarPartida() {
     const { partida, estados } = this;
-    if (partida) this.guardar("partida", (a) => a.guardarPartida(partida, estados));
+    if (!partida) return;
+    // Lo corrido queda sumado: si la app se cierra, solo se pierde lo posterior.
+    const copia = congelar(partida, Date.now());
+    this.guardar("partida", (a) => a.guardarPartida(copia, estados));
   }
 
   private soltarPasos() {
@@ -195,6 +243,7 @@ export class Tienda {
     this.juegos = unirJuegos([]);
     this.partida = null;
     this.estados = [];
+    this.azar = AZAR_INICIAL;
     this.urls.clear();
     this.fallos.clear();
     this.emitir();

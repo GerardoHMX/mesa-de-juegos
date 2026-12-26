@@ -221,6 +221,9 @@ export function Marcador({ partida: p, abrirPanel }: { partida: Partida; abrirPa
         <button type="button" onClick={() => abrirPanel({ tipo: "mesa" })}>
           Jugadores
         </button>
+        <button type="button" onClick={() => abrirPanel({ tipo: "tiempo" })}>
+          Tiempo
+        </button>
         <button type="button" onClick={() => abrirPanel({ tipo: "terminar" })}>
           {faltaGanador(p) && p.config.tipo === "resultado" && p.config.permiteEmpate ? "Empate o fin" : "Terminar"}
         </button>

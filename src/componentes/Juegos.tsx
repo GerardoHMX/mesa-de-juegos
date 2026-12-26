@@ -4,7 +4,9 @@ import type { ConfigJuego, Juego, TipoResultado } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { nuevoId } from "../logica/azar";
 import { CONFIG_NUEVA, describirConfig } from "../logica/juegos";
+import { MAX_TIRADAS_CUBILETE } from "../logica/mesa";
 import { BorrarConAviso, Interruptor, Numero, Segmento } from "./Controles";
+import { CamposTiempo } from "./CamposTiempo";
 import { Icono, type NombreIcono } from "./Iconos";
 
 const COLOR_JUEGO: Record<string, string> = {
@@ -35,6 +37,8 @@ export function errorDeConfig(c: ConfigJuego): string | null {
   if (!c.minParticipantes) return "Debe haber al menos 1 jugador.";
   if (c.maxParticipantes !== undefined && c.maxParticipantes < c.minParticipantes)
     return "El máximo de jugadores no puede ser menor que el mínimo.";
+  if ((c.tiempo.modo === "cuenta_atras" || c.tiempo.modo === "doble") && !c.tiempo.segundos)
+    return "El cronómetro necesita un tiempo.";
   if (c.tipo === "puntos" && c.botonesPuntos.some((n) => !n)) return "Los botones rápidos necesitan un número.";
   return null;
 }
@@ -44,6 +48,9 @@ function cambiar(c: ConfigJuego, cambios: { [K in keyof ConfigJuego]?: ConfigJue
   const nueva = { ...c, ...cambios };
   if (!nueva.meta) delete nueva.meta;
   if (!nueva.maxParticipantes) delete nueva.maxParticipantes;
+  // El reloj doble solo tiene sentido con dos jugadores que se turnan.
+  if (nueva.tiempo?.modo === "doble" && !(nueva.usaTurnos && nueva.maxParticipantes === 2))
+    nueva.tiempo = { modo: "ninguno" };
   return nueva as ConfigJuego;
 }
 
@@ -109,6 +116,41 @@ export function CamposConfig({ config: c, alCambiar }: { config: ConfigJuego; al
           </>
         )}
       </fieldset>
+      <CamposTiempo
+        valor={c.tiempo}
+        conTurnos={c.usaTurnos}
+        admiteDoble={c.usaTurnos && c.maxParticipantes === 2}
+        alCambiar={(tiempo) => poner({ tiempo })}
+      />
+      <Segmento
+        titulo="Dados que se preparan en Azar"
+        valor={c.azar.modo === "dados" ? c.azar.cantidad : c.azar.modo}
+        opciones={[
+          { valor: "ninguno", texto: "No" },
+          { valor: 1, texto: "1" },
+          { valor: 2, texto: "2" },
+          { valor: 3, texto: "3" },
+          { valor: "cubilete", texto: "Cubilete" },
+        ]}
+        alCambiar={(v) =>
+          poner({
+            azar:
+              typeof v === "number"
+                ? { modo: "dados", cantidad: v as 1 | 2 | 3 }
+                : v === "cubilete"
+                  ? { modo: v, maxTiradas: MAX_TIRADAS_CUBILETE }
+                  : { modo: "ninguno" },
+          })
+        }
+      />
+      {c.azar.modo === "cubilete" && (
+        <Segmento
+          titulo="Tiradas por turno"
+          valor={c.azar.maxTiradas}
+          opciones={[1, 2, 3, 4, 5].map((valor) => ({ valor, texto: String(valor) }))}
+          alCambiar={(maxTiradas) => poner({ azar: { modo: "cubilete", maxTiradas } })}
+        />
+      )}
     </>
   );
 }

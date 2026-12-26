@@ -2,6 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { Juego, Jugador } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { estadoAlmacenamiento } from "../plataforma/almacenamiento";
+import { AjustesMesa } from "./AjustesMesa";
 import { Avatar } from "./Avatar";
 import { Segmento } from "./Controles";
 import { EliminarApp } from "./EliminarApp";
@@ -72,6 +73,7 @@ function Ajustes({ alEliminar }: { alEliminar: () => void }) {
         ]}
         alCambiar={(vistaMarcador) => tienda.cambiarAjustes({ vistaMarcador })}
       />
+      <AjustesMesa />
       <dl class="datos">
         <div>
           <dt>Tema</dt>

@@ -3,6 +3,7 @@ import type { ConfigJuego, Id, Juego } from "../datos/tipos";
 import { useTienda } from "../estado";
 import { describirConfig, describirParticipantes } from "../logica/juegos";
 import { crearPartida, type Inicio } from "../logica/partida";
+import { describirTiempo } from "../logica/tiempo";
 import { Avatar } from "./Avatar";
 import { Numero, Segmento } from "./Controles";
 import { FormJugador } from "./FormJugador";
@@ -102,7 +103,9 @@ export function NuevaPartida({ alCerrar, previos = [] }: Props) {
       <button type="button" class="resumen" onClick={() => setVista("reglas")}>
         <span>
           {describirConfig(config)}
-          <small>{describirParticipantes(config)}</small>
+          <small>
+            {describirParticipantes(config)}. {describirTiempo(config.tiempo)}.
+          </small>
         </span>
         <span class="enlace">Cambiar</span>
       </button>

@@ -638,11 +638,11 @@ h1 small {
 }
 
 .herramientas button {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 44px;
   padding-inline: 6px;
   border-radius: 16px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 650;
 }
 
@@ -936,6 +936,10 @@ button:disabled {
   position: relative;
   flex: 1;
   min-width: 0;
+}
+
+.segmento.a-medida label {
+  flex: 1 1 auto;
 }
 
 .segmento input,
@@ -1235,6 +1239,514 @@ input[type="range"] {
   font-weight: 650;
 }
 
+/* ---------- Azar ---------- */
+
+.selector {
+  padding: 5px;
+  border-radius: 22px;
+}
+
+.selector .segmento {
+  padding: 0;
+  background: none;
+}
+
+.selector .segmento span {
+  font-size: 15px;
+}
+
+.azar {
+  display: grid;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 28px;
+}
+
+.azar > * {
+  min-width: 0;
+}
+
+.azar h2 {
+  text-align: center;
+  font-size: 21px;
+}
+
+.tapete {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+  min-height: 104px;
+}
+
+.dado {
+  width: 88px;
+  height: 88px;
+  overflow: visible;
+  filter: drop-shadow(0 6px 5px rgb(10 20 60 / 0.28));
+}
+
+.dado rect {
+  fill: #fff;
+}
+
+.dado circle {
+  fill: #16171b;
+}
+
+.dado.rojo rect {
+  fill: #d8264f;
+}
+
+.dado.rojo circle {
+  fill: #fff;
+}
+
+.girando .dado,
+.girando .poker:not(.apartado) {
+  animation: rodar 0.65s cubic-bezier(0.3, 0.6, 0.3, 1) both;
+  animation-delay: calc(var(--i) * -40ms);
+}
+
+@keyframes rodar {
+  0% {
+    transform: translateY(0) rotate(0);
+  }
+  40% {
+    transform: translateY(-34px) rotate(300deg);
+  }
+  75% {
+    transform: translateY(0) rotate(620deg);
+  }
+  100% {
+    transform: translateY(0) rotate(720deg);
+  }
+}
+
+.resultado-azar {
+  min-height: 62px;
+  text-align: center;
+}
+
+.resultado-azar strong {
+  display: block;
+  font-size: 40px;
+  line-height: 1.1;
+  font-weight: 800;
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+
+.resultado-azar strong.menor {
+  font-size: 25px;
+  letter-spacing: -0.3px;
+}
+
+.resultado-azar span {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--tinta-suave);
+}
+
+.ultimas {
+  padding: 14px 18px;
+  border-radius: 28px;
+}
+
+.ultimas h2 {
+  font-size: 17px;
+}
+
+.ultimas ol {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ultimas li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 7px;
+  font-size: 16px;
+}
+
+.ultimas li + li {
+  border-top: 1px solid var(--linea);
+}
+
+.ultimas span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ultimas b {
+  text-align: end;
+}
+
+.tapete.cubilete {
+  gap: 8px;
+}
+
+.poker {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 72px;
+  text-align: center;
+}
+
+.poker b {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 24%;
+  border: 3px solid transparent;
+  background: #fff;
+  color: #16171b;
+  font-size: 25px;
+  font-weight: 800;
+  box-shadow: 0 5px 10px rgb(10 20 60 / 0.24);
+}
+
+.poker.alta b {
+  color: #c4162f;
+}
+
+.poker small {
+  display: block;
+  min-height: 20px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.poker.apartado b {
+  border-color: var(--accion);
+  transform: translateY(-6px);
+}
+
+.poker:disabled {
+  opacity: 1;
+}
+
+.moneda {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 7px solid #e0a100;
+  background: #ffcf3a;
+  color: #5c3b00;
+  font-size: 50px;
+  font-weight: 800;
+  box-shadow: 0 8px 14px rgb(10 20 60 / 0.26);
+}
+
+.moneda.reverso {
+  border-color: #97a1b8;
+  background: #dde3ef;
+  color: #333c52;
+}
+
+.girando .moneda {
+  animation: voltear 0.65s ease-out both;
+}
+
+@keyframes voltear {
+  50% {
+    transform: translateY(-40px) rotateX(900deg);
+  }
+  100% {
+    transform: rotateX(1800deg);
+  }
+}
+
+.campo select {
+  width: 100%;
+  min-height: 50px;
+  padding-inline: 12px;
+  border: 1.5px solid var(--contorno);
+  border-radius: 14px;
+  background: var(--campo);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.lados {
+  margin-top: 10px;
+}
+
+.duelo {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.duelo > div {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 8px;
+  border: 3px solid transparent;
+  border-radius: 20px;
+  background: var(--control);
+  font-weight: 700;
+}
+
+.duelo svg,
+.duelo b {
+  width: 58px;
+  height: 58px;
+}
+
+.duelo b {
+  display: grid;
+  place-items: center;
+  font-size: 40px;
+}
+
+.duelo .gana {
+  border-color: var(--accion);
+}
+
+.duelo.girando > div {
+  animation: sacudir 0.3s ease-in-out infinite alternate;
+}
+
+@keyframes sacudir {
+  to {
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- Sonidos ---------- */
+
+.botonera {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.botonera button {
+  min-height: 88px;
+  padding: 10px 6px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  border-radius: 22px;
+  border: 3px solid transparent;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: var(--sombra);
+}
+
+.botonera svg {
+  width: 30px;
+  height: 30px;
+}
+
+.botonera .sonando {
+  border-color: #fff;
+  animation: latir 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes latir {
+  to {
+    transform: scale(0.95);
+  }
+}
+
+.volumen {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  border-radius: 24px;
+}
+
+.volumen label {
+  flex: 1;
+  min-width: 0;
+}
+
+.volumen input {
+  display: block;
+  margin: 0;
+  touch-action: pan-y;
+}
+
+.volumen .cuadro {
+  min-height: 48px;
+}
+
+/* ---------- Cronómetro ---------- */
+
+.turno-y-tiempo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.turno-y-tiempo .turno {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Con el cronómetro al lado, el nombre necesita todo el sitio. */
+.turno:has(+ .tiempo) > svg {
+  display: none;
+}
+
+.tiempo {
+  flex: none;
+  min-width: 96px;
+  min-height: 48px;
+  padding-inline: 10px 14px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--control);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.apuro,
+.tiempo.agotado,
+.aviso.agotado {
+  background: #c4162f;
+  color: #fff;
+}
+
+.aviso.agotado button {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.apuro {
+  animation: parpadear 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes parpadear {
+  to {
+    background: #8f0d20;
+  }
+}
+
+.relojes {
+  display: flex;
+  gap: 10px;
+}
+
+.relojes p {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--control);
+  text-align: center;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.relojes p.apuro,
+.relojes p.agotado {
+  background: #c4162f;
+}
+
+.relojes strong {
+  display: block;
+  font-size: 46px;
+  line-height: 1.1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.reloj-doble {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  background: var(--fondo);
+  color: var(--tinta);
+}
+
+.reloj-doble[open] {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
+}
+
+.mitad {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border-radius: 30px;
+  background: var(--panel-solido);
+  font-weight: 600;
+}
+
+.mitad:disabled {
+  opacity: 1;
+}
+
+.mitad.girada {
+  transform: rotate(180deg);
+}
+
+.mitad strong {
+  font-size: 24px;
+}
+
+.mitad time {
+  font-size: min(27vw, 20vh, 150px);
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.mitad.le-toca {
+  background: var(--accion);
+  color: #fff;
+}
+
+.mitad.apuro,
+.mitad.agotado {
+  background: #c4162f;
+  color: #fff;
+}
+
+.reloj-centro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.reloj-centro .principal {
+  max-width: 240px;
+}
+
+.reloj-centro .redondo {
+  background: var(--panel-solido);
+}
+
 @media (min-width: 640px) {
   .hoja {
     margin: auto;
@@ -1293,6 +1805,9 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
   .marca {
     transition: none;
   }

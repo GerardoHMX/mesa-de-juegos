@@ -1,35 +1,24 @@
-import type { ComponentChildren, ComponentType } from "preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import type { Pantalla } from "../datos/tipos";
 import { indiceDe, PANTALLAS, pantallaVisible } from "../logica/pantallas";
-import { DibujoAzar, DibujoMarcador, DibujoSonidos } from "./Dibujos";
+import { DibujoMarcador } from "./Dibujos";
 
-const VACIOS: Record<Pantalla, { Dibujo: ComponentType; titulo: string; texto: string }> = {
-  marcador: {
-    Dibujo: DibujoMarcador,
-    titulo: "Aún no hay partida",
-    texto: "Aquí verás los puntos y quién va ganando.",
-  },
-  azar: {
-    Dibujo: DibujoAzar,
-    titulo: "Todo listo para el azar",
-    texto: "Aquí estarán los dados, el Cubilete, la moneda y piedra, papel o tijera.",
-  },
-  sonidos: {
-    Dibujo: DibujoSonidos,
-    titulo: "Ponle sonido a la mesa",
-    texto: "Aquí estará la botonera con aplausos, redobles y más.",
-  },
-};
+export const SinPartida = () => (
+  <div class="vacio panel">
+    <DibujoMarcador />
+    <h2>Aún no hay partida</h2>
+    <p>Aquí verás los puntos y quién va ganando.</p>
+  </div>
+);
 
 interface Props {
   actual: Pantalla;
   alCambiar: (pantalla: Pantalla) => void;
-  /** Sustituye al dibujo de la pantalla vacía. */
-  contenido?: Partial<Record<Pantalla, ComponentChildren>>;
+  contenido: Record<Pantalla, ComponentChildren>;
 }
 
-export function Pantallas({ actual, alCambiar, contenido = {} }: Props) {
+export function Pantallas({ actual, alCambiar, contenido }: Props) {
   const carril = useRef<HTMLDivElement>(null);
   const pestanas = useRef<HTMLDivElement>(null);
   const vigente = useRef(actual);
@@ -112,26 +101,17 @@ export function Pantallas({ actual, alCambiar, contenido = {} }: Props) {
         ))}
       </div>
       <div ref={carril} class="carril">
-        {PANTALLAS.map(({ id }) => {
-          const { Dibujo, titulo, texto } = VACIOS[id];
-          return (
-            <section
-              key={id}
-              id={`pantalla-${id}`}
-              role="tabpanel"
-              aria-labelledby={`pestana-${id}`}
-              inert={id !== actual}
-            >
-              {contenido[id] ?? (
-                <div class="vacio panel">
-                  <Dibujo />
-                  <h2>{titulo}</h2>
-                  <p>{texto}</p>
-                </div>
-              )}
-            </section>
-          );
-        })}
+        {PANTALLAS.map(({ id }) => (
+          <section
+            key={id}
+            id={`pantalla-${id}`}
+            role="tabpanel"
+            aria-labelledby={`pestana-${id}`}
+            inert={id !== actual}
+          >
+            {contenido[id]}
+          </section>
+        ))}
       </div>
     </>
   );

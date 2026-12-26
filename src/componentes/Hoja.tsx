@@ -9,7 +9,6 @@ interface Props {
   children: ComponentChildren;
 }
 
-
 /** Ventana sobre la app. `<dialog>` aporta el foco, Escape y el botón atrás de Android. */
 export function Hoja({ titulo, alCerrar, alVolver, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);

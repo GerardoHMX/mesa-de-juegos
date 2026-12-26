@@ -148,16 +148,61 @@ export interface Foto {
   creadaEn: number;
 }
 
+export interface Tirada {
+  id: Id;
+  dados: number[];
+  /** Nombre de quien tenía el turno. */
+  quien?: string;
+}
+
+export type ManoDuelo = "piedra" | "papel" | "tijera";
+export type ModoAzar = "dados" | "cubilete" | "moneda" | "duelo";
+
+/** Lo que hay sobre la mesa en la pantalla de Azar. Las listas van de lo más reciente a lo más antiguo. */
+export interface EstadoAzar {
+  modo: ModoAzar;
+  cantidad: 1 | 2 | 3;
+  tiradas: Tirada[];
+  /** Caras del 0 (as) al 5 (nueve). Vacío, si aún no se ha tirado. */
+  cubilete: { dados: number[]; apartados: boolean[]; tiradas: number };
+  manos: (Tirada & { tiradas: number })[];
+  monedas: { id: Id; lado: 0 | 1; quien?: string }[];
+  duelo?: { id: Id; nombres: [string, string]; intentos: [ManoDuelo, ManoDuelo][] };
+}
+
+export const AZAR_INICIAL: EstadoAzar = {
+  modo: "dados",
+  cantidad: 2,
+  tiradas: [],
+  cubilete: { dados: [], apartados: [], tiradas: 0 },
+  manos: [],
+  monedas: [],
+};
+
+export type Sensibilidad = "baja" | "media" | "alta";
 export type Pantalla = "marcador" | "azar" | "sonidos";
 
 export interface Ajustes {
   ultimaPantalla: Pantalla;
   guiaInstalacionVista: boolean;
   vistaMarcador: "auto" | "amplia" | "compacta";
+  agitar: boolean;
+  sensibilidad: Sensibilidad;
+  sonido: boolean;
+  /** De 0 a 100. */
+  volumen: number;
+  vibracion: boolean;
+  moneda: [string, string];
 }
 
 export const AJUSTES_INICIALES: Ajustes = {
   ultimaPantalla: "marcador",
   guiaInstalacionVista: false,
   vistaMarcador: "auto",
+  agitar: false,
+  sensibilidad: "media",
+  sonido: true,
+  volumen: 80,
+  vibracion: true,
+  moneda: ["Cara", "Cruz"],
 };

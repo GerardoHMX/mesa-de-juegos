@@ -5,7 +5,9 @@ import { abrirAlmacen } from "../src/datos/almacen-indexeddb";
 import { AJUSTES_INICIALES, type Jugador, type Partida } from "../src/datos/tipos";
 import { MAX_DESHACER, Tienda } from "../src/estado";
 import { JUEGOS_INCLUIDOS } from "../src/logica/juegos";
+import { lanzarCubilete } from "../src/logica/mesa";
 import * as L from "../src/logica/partida";
+import { corre, iniciar, leerTiempo } from "../src/logica/tiempo";
 
 let nombre = "";
 let n = 0;
@@ -118,4 +120,30 @@ it("al cambiar la foto de un jugador se borra la anterior", async () => {
   await vi.waitFor(async () => expect((await almacen.listar("fotos")).map((f) => f.id)).toEqual(["f2"]));
   t.guardarJugador(j);
   await vi.waitFor(async () => expect(await almacen.listar("fotos")).toEqual([]));
+});
+
+it("el cronómetro vuelve en pausa al reabrir, sin contar lo cerrado", async () => {
+  let t = await abrir();
+  const reloj = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+  t.empezar(L.crearPartida(domino!, { ...domino!.config, tiempo: { modo: "hacia_delante" } }, gente));
+  t.ajustarTiempo(iniciar);
+  reloj.mockReturnValue(1_030_000);
+  t.marcarTiempo();
+  reloj.mockReturnValue(9_000_000);
+  t = await reabrir();
+  expect([corre(t.partida!), leerTiempo(t.partida!, 9_000_000)]).toEqual([false, 30_000]);
+  expect(t.estados).toHaveLength(0);
+});
+
+it("los dados siguen al reabrir y el Cubilete se suelta al cambiar el turno", async () => {
+  let t = await abrir();
+  t.empezar(L.crearPartida(JUEGOS_INCLUIDOS.find((j) => j.id === "cubilete")!, JUEGOS_INCLUIDOS.find((j) => j.id === "cubilete")!.config, gente));
+  t.cambiarAzar((e) => lanzarCubilete(e, 3, t.quienTira));
+  const { azar } = t;
+  t = await reabrir();
+  expect(t.azar).toEqual(azar);
+  t.actuar((p) => L.reordenar(p, ["a", "c", "b", "d"]));
+  expect(t.azar.cubilete.tiradas).toBe(1);
+  t.actuar(L.pasarTurno);
+  expect([t.azar.cubilete.tiradas, t.azar.manos[0]!.quien]).toEqual([0, "a"]);
 });

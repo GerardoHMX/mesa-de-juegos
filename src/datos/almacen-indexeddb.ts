@@ -1,10 +1,11 @@
 import { type IDBPDatabase, openDB } from "idb";
 import { type Almacen, type Colecciones, ErrorAlmacen, type NombreColeccion } from "./almacen";
 import { MIGRACIONES, type Migracion } from "./migraciones";
-import type { Ajustes, Jugador } from "./tipos";
+import type { Ajustes, EstadoAzar, Jugador } from "./tipos";
 
 export const NOMBRE_BD = "mesa-de-juegos";
 const CLAVE_AJUSTES = "ajustes";
+const CLAVE_AZAR = "azar";
 
 interface Opciones {
   nombre?: string;
@@ -102,6 +103,8 @@ export async function abrirAlmacen(opciones: Opciones = {}): Promise<Almacen> {
       intentar(async () => ((await bd.get("ajustes", CLAVE_AJUSTES)) as Partial<Ajustes>) ?? {}),
     guardarAjustes: (ajustes) =>
       intentar(async () => void (await bd.put("ajustes", ajustes, CLAVE_AJUSTES))),
+    leerAzar: () => intentar(async () => (await bd.get("ajustes", CLAVE_AZAR)) as EstadoAzar | undefined),
+    guardarAzar: (azar) => intentar(async () => void (await bd.put("ajustes", azar, CLAVE_AZAR))),
     borrarTodo: () =>
       intentar(async () => {
         const nombres = [...bd.objectStoreNames];

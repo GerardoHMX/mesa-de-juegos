@@ -4,6 +4,7 @@ import { type AvisoFin, avisoFin, cambiarSentido, participanteDe, pasarTurno, re
 import { AvatarDe } from "./Avatar";
 import { Icono } from "./Iconos";
 import type { AbrirPanel } from "./paneles";
+import { AvisoTiempo, BotonTiempo } from "./Tiempo";
 
 const TEXTO_AVISO: Record<AvisoFin["motivo"], (nombre: string) => string> = {
   meta: (n) => `${n} llegó a la meta.`,
@@ -56,6 +57,7 @@ export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abr
 
   return (
     <>
+      <AvisoTiempo partida={p} abrirPanel={abrirPanel} />
       {aviso && (
         <div class="aviso panel" role="status">
           <span>{TEXTO_AVISO[aviso.motivo](p.participantes.find((x) => x.id === aviso.participanteId)!.nombre)}</span>
@@ -67,25 +69,28 @@ export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abr
       <div class="acciones panel columna">
         {usaTurnos ? (
           <>
-            <button type="button" class="turno" onClick={() => abrirPanel({ tipo: "mesa" })}>
-              {actual ? (
-                <>
-                  <AvatarDe id={p.turno.actual!} nombre={actual.nombre} />
-                  <span aria-live="polite">
-                    <strong>Turno de {actual.nombre}</strong>
-                    <small>
-                      {veces > 0 && `Repite${veces > 1 ? ` (${veces} veces)` : ""}. `}
-                      {despues ? `Después, ${despues.nombre}` : "No queda nadie más"}
-                    </small>
+            <div class="turno-y-tiempo">
+              <button type="button" class="turno" onClick={() => abrirPanel({ tipo: "mesa" })}>
+                {actual ? (
+                  <>
+                    <AvatarDe id={p.turno.actual!} nombre={actual.nombre} />
+                    <span aria-live="polite">
+                      <strong>Turno de {actual.nombre}</strong>
+                      <small>
+                        {veces > 0 && `Repite${veces > 1 ? ` (${veces} veces)` : ""}. `}
+                        {despues ? `Después, ${despues.nombre}` : "No queda nadie más"}
+                      </small>
+                    </span>
+                  </>
+                ) : (
+                  <span>
+                    <strong>Nadie tiene el turno</strong>
                   </span>
-                </>
-              ) : (
-                <span>
-                  <strong>Nadie tiene el turno</strong>
-                </span>
-              )}
-              <Icono nombre="avanzar" />
-            </button>
+                )}
+                <Icono nombre="avanzar" />
+              </button>
+              <BotonTiempo partida={p} abrirPanel={abrirPanel} />
+            </div>
             <div class="botones">
               {deshacer}
               {permiteCambiarSentido && (
@@ -107,6 +112,7 @@ export function BarraPartida({ partida: p, abrirPanel }: { partida: Partida; abr
         ) : (
           <div class="botones">
             {deshacer}
+            <BotonTiempo partida={p} abrirPanel={abrirPanel} />
             <button type="button" class="principal" onClick={() => abrirPanel({ tipo: "terminar" })}>
               Terminar
             </button>
